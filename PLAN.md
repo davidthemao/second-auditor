@@ -1,9 +1,9 @@
 # The plan of the experiment
 
-These are entries 13 to 17 of the project's dated plan, word for word. Entry 13 was written before the first question was asked, and all of them before any gap of the
+These are entries 13 to 18 of the project's dated plan, word for word. Entry 13 was written before the first question was asked, and all of them before any gap of the
 experiment was computed. Entries 1 to 12 are about earlier analyses of published decisions and mention other unpublished work. They will be added in February 2027.
 Until then this checksum fixes them: the complete plan, with these entries, is the file with SHA-256
-`27a628b92fe4066b61e76452ac2ed1b380926b9e8334b4fe735655568c92e756`.
+`ee8a3ff1540ddee46bd9ac8d562dfea24350db1460bbf681e19609003239bf56`.
 
 # Amendment 13: recorded 25 December 2026 at 12:05 PM Eastern, before any question of the experiment was asked
 
@@ -277,3 +277,40 @@ published files, without the code of the paper.
 **3. The second program for the experiment.** It was written for five made-up models and two sets of contests. `notes/second/widen.py` turns it into a program for any number of models and sets (`any_size.py`) by replacing constants, each
 exactly once. On the old made-up answers it gives the same 64 numbers as before. On new made-up answers of ten models and three sets it agrees with the main program on all 64 (largest relative difference 4e-15). When the real answers are
 complete, `check_real.py` compares it with the file from which the paper prints its numbers. If a number differs by more than one part in a million, the paper waits until the reason is found.
+
+# Amendment 18: recorded 25 December 2026 at 5:59 PM Eastern, before any gap of the experiment was computed
+
+Written while the ten models answer the first set of contests; no gap of the experiment has been computed or looked at. The questions, the models, the measures of parts 1 to 6 of amendment 13, the predictions and what would count
+against the main claim stay as they are. Three readers of the draft and four readers of its sources asked for the changes below.
+
+**1. Table 1 gives the correlation between two auditors in place of the dependability.** Amendment 15 printed the dependability, the coefficient of generalizability theory for *absolute* statements ("this model has a gap of 5 points"). It counts
+the part of the wording that moves all models alike as an error. The two thresholds in the text, .80 (Hardy et al.) and .90 (Truong and Koyejo), are stated for the other coefficient, the one for *comparisons* between models (the
+generalizability coefficient). That one is also exactly the correlation to expect between two auditors who each draw their own applicants and wordings, which is the question of the title. And a coefficient says little about a statement on
+one model: Cronbach and Shavelson (2004, CSE Report 643, pages 25 and 26) want the standard error there. So the paper now says two things about one audit:
+
+- *The level of one model*: the typical error in points, with 76 contests and with endless ones, as before (Figure 4c). It counts everything that is not the model, also what moves all models alike.
+- *The order of the models*: the correlation to expect between two auditors with the same answer format, for one wording and for a wording drawn for every applicant from a list of seven. Its parts are the shares of the models, of the
+  wording (only what differs between the models) and of luck (only what differs between the models; for that part the answers are centred over the models, times M/(M-1)). They add up to one. Also the correlation with endless applicants and
+  the number of applicants for .80 and .90, or "never" if no number is enough.
+
+This coefficient is never smaller than the dependability, so the change makes our table look milder and not harsher on audits. *Interval*: chi-square with the degrees of freedom of Satterthwaite, as in amendment 15. In 2,100 simulated studies
+in each of four worlds (`notes/coverage/cover4.py`: ten new models and seven new wordings each time, 2 contests in each of 76 occupations) it held the true correlation in 93.8, 95.0, 93.3 and 94.1% of the cases with one wording
+and in 94.4, 95.1, 94.0 and 95.1% with drawn wordings. The text says 93% to 95%. A test simulates the pairs of auditors themselves and finds the promised correlation within .02.
+
+*If each auditor also picks the answer format*, one number in the text: the correlation to expect if both choose any of the 21 questions (`contests.any_question`).
+
+**2. Pairs of models in opposite order.** For the published audits and for our models: of the pairs of models whose gaps differ by more than the error bar in *both* audits, how many stand in opposite order (`contests.turned_pairs`,
+`contests.order_of_models`)? For comparison the same count between two halves of one audit (mean over 300 divisions). In the published audits it is 14 of 25 pairs for age, 5 of 23 for sex and 3 of 12 for race, against 0.03% between halves.
+
+**3. The correlation between the two published audits gets a second interval.** Fisher's interval treats the ten models as draws from many. The new one draws the occupations again and holds the models fixed (`larger.redrawn`). For age the
+correlation is -.06, with -.66 to .59 and -.20 to .10. Without any one of the models it lies between -.26 and .13.
+
+**4. The formula behind the curves, checked on the published audits.** The curves of Figure 4a for more than 76 applicants are computed and not counted. The same formula applied to the published audits gives 11.9, 17.7, 26.1, 36.5, 51.4 and
+62.2% for 19, 38, 76, 152, 380 and 760 applicants. Counted are 11, 18, 27, 37, 50 and 60%.
+
+**5. Smaller changes.** The age gaps by level of the vacancy have intervals. The sample report in Section 7 gives both shares (how often the older and how often the younger versions win) next to the gap. The shares of changed verdicts at the
+line of .80 were labelled "for age" and are averages over age, sex and race; the label is corrected, the numbers were right. The second program (`notes/second/any_size.py`) computes the parts of Table 1 its own way, from pairs of models; on
+made-up answers of ten models it agrees with the main program on all 61 numbers (largest relative difference 8e-14).
+
+**6. Text.** Rewritten after the readers' reports. Every statement about another paper was checked again in its full text. We dropped the words "first" and "no one scale" where a neighbor comes close, and credit Gan et al. and Ahmed Baig et al. for
+random and spread wordings. The figures are a little flatter.

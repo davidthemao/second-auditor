@@ -367,7 +367,10 @@ for f in FORMATS:
     raw = {"model": h["mw"] - h["w"], "wording alike": h["mw"] - h["m"], "wording own": h["m"] + h["w"] - h["mw"]}
     part = {name: max(value, 0.0) for name, value in raw.items()}
     noise = mean(mean(luck_of[g][audit] for audit in AUDITS if audit[1] == f) for g in COMPARISONS)
-    W = part["wording alike"] + part["wording own"]
+    W = part["wording own"]  # for the order of the models: a shift that all models share does not count
+    luck_between = lambda g, a, b, w: luck({s: [x - y for x, y in zip(gap[g][a, f, w][s], gap[g][b, f, w][s])] for s in SETS}) / 2
+    noise_all, noise = noise, mean(mean(luck_between(g, a, b, w) for a, b in itertools.combinations(MODELS, 2) for w in WORDINGS) for g in COMPARISONS)
+    likely = lambda wrong: part["model"] / (part["model"] + wrong) if part["model"] + wrong > 0 else 0.0
 
     def needed(top, bottom):
         return top / bottom if bottom > 0 else None
@@ -376,6 +379,12 @@ for f in FORMATS:
         "model": part["model"],
         "wording alike": part["wording alike"],
         "wording own": part["wording own"],
+        "luck": noise_all / 76,
+        "luck own": noise / 76,
+        "one wording": likely(W + noise / 76),
+        "one wording, unlimited": likely(W),
+        "a random wording": likely(W / 7 + (noise + 6 * W / 7) / 76),
+        "a random wording, unlimited": likely(W / 7),
         "needed .80 one": needed(noise, part["model"] / 4 - W),
         "needed .80 drawn": needed(noise + 6 * W / 7, part["model"] / 4 - W / 7),
         "needed .90 drawn": needed(noise + 6 * W / 7, part["model"] / 9 - W / 7),

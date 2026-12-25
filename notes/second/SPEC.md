@@ -53,3 +53,12 @@ Compute the following and write them to `second.json`, with exactly these keys. 
    this format only). With W = alike + own: contests needed for a dependability of .80 with one wording: N / (model/4 - W); with a wording drawn from a list of seven: (N + 6W/7) / (model/4 - W/7); for .90 replace 4 by 9.
    null if the denominator is not above 0.
 10. `"own bars"`: {"age", "sex", "race"}: the typical standard error of one audit of one set: the root of (the variance, divisor 75, of the gap over the 76 contests of the audit, averaged over all audits and both sets) / 76.
+
+## Entry 18 of the plan (25 December 2026): what changed in item 9
+
+The study of every format now describes the *correlation between two auditors* of the same models, each with contests and wordings of their own. `any_size.py` has the change, `first.py` and `second.py` are the programs for the description above.
+
+- W = the wording's own part only. What moves all models alike does not change their order.
+- N = the noise of one contest that differs between the models: for every pair of models under the same question, half the luck of the difference of their two gaps; the average over the pairs, the wordings and the three comparisons.
+- Expected correlation with n contests: model / (model + error), with error = W + N/n for one wording and W/7 + (N + 6W/7)/n for wordings drawn from a list of seven. With unlimited contests the parts divided by n vanish.
+- The output has these correlations for 76 and for unlimited contests, the contests needed for a correlation of .80 and .90, and both kinds of luck (all of it, and the part that differs between the models), divided by 76.

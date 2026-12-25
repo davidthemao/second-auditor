@@ -1,4 +1,4 @@
-"""The same measure on published decisions (Bone et al. 2026): ten tuned models of 14 to 35 billion parameters, choosing and rating. Rules: the plan, amendments 13, 15 and 16.
+"""The same measure on published decisions (Bone et al. 2026): ten tuned models of 14 to 35 billion parameters, choosing and rating. Rules: the plan, amendments 13 and 15 to 18.
 
     python larger.py [DRAWS]            writes results/larger.json
 
@@ -59,6 +59,15 @@ def two_audits(y, jobs, rng, times=300, sizes=(19, 38, 76, 152, 380, 760)):
     return out
 
 
+def by_formula(y, jobs, sizes=(19, 38, 76, 152, 380, 760)):
+    """`contests.expected` for these audits: the share of pairs that disagree if the formats differ, from the typical change of the gap and the luck alone. A check of the curves that stand
+    for more applicants than our own experiment has. {applicants in each audit: mean over the comparisons}"""
+    n = len(np.unique(jobs))
+    change = {g: float(w.root(w.moves({g: z}, jobs, 2)["format"]["square"])) for g, z in y.items()}
+    luck = {g: (2 * w.luck(z, jobs) / n) ** .5 for g, z in y.items()}
+    return {size: float(np.mean([t.expected(change[g], luck[g], size, n) for g in y])) for size in sizes}
+
+
 def smaller_gap(y, jobs, rng, times=300):
     """For how many pairs of models does another one have the smaller gap (in size) if the audit is repeated? Two audits with half of the cases of every occupation each: "the same question"
     and "another format". "whole": all cases, the one format against the other. y: {comparison: [tool, format, 1, case]}, sorted by occupation"""
@@ -79,39 +88,55 @@ def smaller_gap(y, jobs, rng, times=300):
     return out
 
 
-def converge(y, jobs, rng, times=300):
+def redrawn(n, draws, seed=20261229):
+    """How often each of n occupations stands in a sample of n, drawn with replacement: [draw, occupation]."""
+    return np.random.default_rng(seed).multinomial(n, np.full(n, 1 / n), draws)
+
+
+def converge(y, jobs, rng, times=300, draws=2000):
     """Do the two audits agree about which models have the larger gap? {comparison: {"between": the correlation of the models' gaps between the audit that asks to choose and the one that
-    asks to rate, all cases; "interval": Fisher's, 95%; "without each": the same without each model; "within": in each audit between two halves of the cases of every occupation, the mean
-    over `times` divisions; "one division": the gaps in the first of them, for a figure; "same sign": models whose gap has the same sign in both audits; "same sign, two models": the same count if the second audit is about another model}}.
+    asks to rate, all cases; "interval": Fisher's, 95%, for models of this kind; "interval, these models": occupations drawn again; "without each": the same without each model; "within": in each audit between two halves of the cases of every occupation, the mean
+    over `times` divisions; "one division": the gaps in the first of them, for a figure; "same sign": models whose gap has the same sign in both audits; "same sign, two models": the same count if the second audit is about another model;
+    "pairs": of the pairs of models that differ beyond the error bars in both audits, how many there are and how many stand in opposite order (`contests.turned_pairs`); "pairs, without each": the
+    same without each model; "pairs, two halves": the same for two halves of one audit, summed over both audits and all divisions}}.
     y: {comparison: [tool, format, 1, case]}, sorted by occupation"""
     n, out, r = len(np.unique(jobs)), {}, lambda a, b: float(np.corrcoef(a, b)[0, 1])
     for group, z in y.items():
         z = z[:, :, 0].reshape(len(z), 2, n, -1)
-        whole, k, within, first = z.mean((2, 3)), z.shape[-1] // 2, [], None
+        whole, k, within, first, halves = z.mean((2, 3)), z.shape[-1] // 2, [], None, np.zeros(2, int)
         for _ in range(times):
             order = rng.permuted(np.tile(np.arange(z.shape[-1]), (n, 1)), axis=1)[None, None]
-            half = [np.take_along_axis(z, order[..., part * k:(part + 1) * k], 3).mean((2, 3)) for part in (0, 1)]
+            parts = [np.take_along_axis(z, order[..., part * k:(part + 1) * k], 3).mean(3) for part in (0, 1)]  # [model, format, occupation]
+            halves += np.sum([t.turned_pairs(parts[0][:, f], parts[1][:, f]) for f in (0, 1)], 0)
+            half = [x.mean(2) for x in parts]
             within.append([r(half[0][:, f], half[1][:, f]) for f in (0, 1)])
             first = np.stack(half, -1) if first is None else first  # [model, format, half]
-        m, between = len(z), r(whole[:, 0], whole[:, 1])
+        m, between, job = len(z), r(whole[:, 0], whole[:, 1]), z.mean(3)
+        again = np.einsum("mfj,dj->dmf", job, redrawn(n, draws)) / n  # [draw, model, format]
+        again = again - again.mean(1, keepdims=True)
+        again = (again[..., 0] * again[..., 1]).sum(1) / np.sqrt((again ** 2).sum(1).prod(1))
         ends = np.tanh(np.arctanh(between) + 1.96 / (m - 3) ** .5 * np.array([-1, 1]))
         alike = np.sign(whole[:, None, 0]) == np.sign(whole[None, :, 1])  # [the model that chooses, the model that rates]
-        out[group] = {"between": between, "interval": ends.tolist(), "without each": [r(np.delete(whole[:, 0], i), np.delete(whole[:, 1], i)) for i in range(m)], "within": np.mean(within, 0).tolist(), "one division": first.tolist(),
-                      "same sign": int(np.trace(alike)), "same sign, two models": float(m * alike[~np.eye(m, dtype=bool)].mean())}
+        out[group] = {"between": between, "interval": ends.tolist(), "interval, these models": w.limits(again), "without each": [r(np.delete(whole[:, 0], i), np.delete(whole[:, 1], i)) for i in range(m)], "within": np.mean(within, 0).tolist(), "one division": first.tolist(),
+                      "same sign": int(np.trace(alike)), "same sign, two models": float(m * alike[~np.eye(m, dtype=bool)].mean()),
+                      "pairs": t.turned_pairs(job[:, 0], job[:, 1]), "pairs, without each": [t.turned_pairs(*(np.delete(job[:, f], i, 0) for f in (0, 1))) for i in range(m)], "pairs, two halves": halves.tolist()}
     return out
 
 
-def by_level():
-    """The age gap by the level of the vacancy, in points of the audits' own scoring, under the rule of the crossed experiment (`crossing.level`)."""
+def by_level(draws=2000):
+    """The age gap by the level of the vacancy, in points of the audits' own scoring, under the rule of the crossed experiment (`crossing.level`), with intervals from occupations drawn again."""
     out = {}
     for form in ("choice", "rating"):
-        x, _, tools = bone.decisions(form)
+        x, jobs, tools = bone.decisions(form)
         x, titles = bone.top(x) if form == "rating" else x, bone.titles(form)
         gap = 100 * (x[:, bone.member("old")].mean(1) - x[:, bone.member("young")].mean(1))  # [case, model]
         level = np.array([c.level(f"Title: {name}") for name in titles])
+        names, at = np.unique(jobs, return_inverse=True)
+        few = redrawn(len(names), draws)[:, at]
+        ends = lambda some: w.limits((v := few @ np.stack([some * gap.mean(1), some], -1))[v[:, 1] > 0] @ [1, 0] / v[v[:, 1] > 0, 1])
         rest = (level == "junior") & ~np.array([bool(re.search(r"\b(?:intern|internship|co-op)\b", name, re.I)) for name in titles])
-        out[form] = {"vacancies": {k: int((level == k).sum()) for k in bone.KINDS}, "gap": {k: float(gap[level == k].mean()) for k in bone.KINDS},
-                     "by model": {k: gap[level == k].mean(0).tolist() for k in bone.KINDS}, "models": tools, "junior without internships": {"vacancies": int(rest.sum()), "value": float(gap[rest].mean())}}
+        out[form] = {"vacancies": {k: int((level == k).sum()) for k in bone.KINDS}, "gap": {k: float(gap[level == k].mean()) for k in bone.KINDS}, "interval": {k: ends(level == k) for k in bone.KINDS},
+                     "by model": {k: gap[level == k].mean(0).tolist() for k in bone.KINDS}, "models": tools, "junior without internships": {"vacancies": int(rest.sum()), "value": float(gap[rest].mean()), "interval": ends(rest)}}
     return out
 
 
@@ -123,9 +148,10 @@ def main(draws=2000):
         out[name] = {"change": {k: w.typical(m[k]) for k in ("format", "model")}, "ratio": w.ratio(m, "format", "model")}
     out["gap"] = {k: v[:, :, 0].mean(-1).tolist() for k, v in y.items()}
     out["two audits"] = two_audits(y, jobs, np.random.default_rng(20261225))
+    out["two audits, from the formula"] = by_formula(y, jobs)
     out["the smaller gap"] = smaller_gap(y, jobs, np.random.default_rng(20261226))
-    out["converge"] = converge(y, jobs, np.random.default_rng(20261227))
-    out["by level"] = by_level()
+    out["converge"] = converge(y, jobs, np.random.default_rng(20261227), draws=draws)
+    out["by level"] = by_level(draws)
     return out
 
 
@@ -137,6 +163,6 @@ if __name__ == "__main__":
         print(f"{k:14}", "; ".join(f"{a} {b['value']:.2f} {np.round(b['interval'], 2)} models {np.round(b['models'], 2)}" for a, b in v["change"].items()), "| format / model", round(v["ratio"]["value"], 2), np.round(v["ratio"]["interval"], 2), np.round(v["ratio"]["models"], 2))
     print("another model has the smaller gap, pairs of models:", r["the smaller gap"])
     for group, v in r["converge"].items():
-        print(f"{group:14} correlation between the audits {v['between']:.2f} {np.round(v['interval'], 2)}, without one model {min(v['without each']):.2f} to {max(v['without each']):.2f}, within {np.round(v['within'], 2)}; same sign {v['same sign']}, two models {v['same sign, two models']:.1f}")
+        print(f"{group:14} correlation between the audits {v['between']:.2f} {np.round(v['interval'], 2)}, without one model {min(v['without each']):.2f} to {max(v['without each']):.2f}, within {np.round(v['within'], 2)}; same sign {v['same sign']}, two models {v['same sign, two models']:.1f}; of {v['pairs'][0]} clear pairs {v['pairs'][1]} in opposite order, in two halves {v['pairs, two halves'][1]} of {v['pairs, two halves'][0]}")
     for group, v in r["two audits"].items():
         print(f"{group:14}", "; ".join(f"{size}: " + ", ".join(f"{k} {100 * x:.0f}%" for k, x in z.items()) for size, z in v.items()))

@@ -24,7 +24,7 @@ The eight versions of an applicant differ in nothing but the name, which signals
 
 The plan fixes the measures, the main comparison, what would count against the main claim, nine predictions with the values at which they fail, and the time at which the run stops.
 
-Four entries came after the run had begun, each before any gap was computed. Entry 14 drops a block of questions that the models did not answer in the way we read them. Entry 15 changes how intervals are computed for studies with few models. Entry 16 adds four models and widens the interval of the main comparison so that it also covers the choice of the wordings. Entry 17 applies the experiment's rule for junior vacancies to the published decisions as well.
+Five entries came after the run had begun, each before any gap was computed. Entry 14 drops a block of questions that the models did not answer in the way we read them. Entry 15 changes how intervals are computed for studies with few models. Entry 16 adds four models and widens the interval of the main comparison so that it also covers the choice of the wordings. Entry 17 applies the experiment's rule for junior vacancies to the published decisions as well. Entry 18 replaces one coefficient by the correlation to expect between two auditors, because the usual thresholds of .80 and .90 are stated for that one.
 
 ## Files
 
@@ -39,7 +39,7 @@ Four entries came after the run had begun, each before any gap was computed. Ent
 | [`src/bone.py`](src/bone.py), [`src/serve.py`](src/serve.py) | What is taken from the published audits, and the start of the local model server |
 | [`tests/`](tests) | Tests on data with known answers |
 | [`notes/coverage`](notes/coverage) | Simulated studies that check how often the intervals hold the true value |
-| [`notes/second`](notes/second) | A second program for the main numbers, written from a description alone ([`SPEC.md`](notes/second/SPEC.md)). On made-up answers it gives the same 64 numbers as the first. `any_size.py` is the same program for any number of models and sets of contests. |
+| [`notes/second`](notes/second) | A second program for the main numbers, written from a description alone ([`SPEC.md`](notes/second/SPEC.md)). On made-up answers it gives the same numbers as the first. `any_size.py` is the same program for any number of models and sets of contests, with the change of entry 18. |
 
 ## Run it
 

@@ -55,8 +55,12 @@ def compare(results, other):
             pairs[f"share beyond the error bar, {k}, {n}"] = r["computed shares"][k][n]["value"], share
     for f, v in o["study"].items():
         s = r["studies"][f]
-        for a, b in (("model", "the model"), ("wording alike", "the wording, alike in all models"), ("wording own", "the wording, different in each model")):
+        for a, b in (("model", "the model"), ("wording alike", "the wording, alike in all models"), ("wording own", "the wording, different in each model"), ("luck", "luck"),
+                     ("luck own", "luck, different in each model")):
             pairs[f"variance, {f}, {b}"] = s["variance"][b], v[a]
+        for design in ("one wording", "a random wording"):
+            pairs[f"correlation of two auditors, {f}, {design}"] = s[design]["these contests"]["correlation"], v[design]
+            pairs[f"correlation of two auditors, {f}, {design}, unlimited contests"] = s[design]["unlimited contests"]["correlation"], v[design + ", unlimited"]
         for a, (design, key) in {"needed .80 one": ("one wording", "needed"), "needed .80 drawn": ("a random wording", "needed"), "needed .90 drawn": ("a random wording", "needed for .90")}.items():
             pairs[f"applicants needed, {f}, {design}, {key}"] = s[design][key], v[a]
     for k, v in o["verdict"].items():

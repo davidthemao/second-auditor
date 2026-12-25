@@ -58,6 +58,26 @@ def test_whether_two_audits_agree_about_the_models():
     assert down["same sign"] == 200 == down["same sign, two models"]  # all models lean the same way: the count says nothing about a model
 
 
+def test_pairs_of_models_that_change_places():
+    """Ten models in the same order in both audits, or in the opposite one; the interval of the correlation belongs to these models and is far shorter than the one for models of this kind."""
+    rng = np.random.default_rng(8)
+    level, luck = 3. * np.arange(10)[:, None, None, None], lambda: 20 * rng.standard_normal((10, 2, 1, 760))
+    flip, mixed = np.concatenate([level, -level], 1), np.concatenate([level, level[[1, 0, 5, 3, 9, 2, 6, 8, 7, 4]]], 1)
+    r = big.converge({"same": level + luck(), "opposite": flip + luck(), "mixed": mixed + luck()}, JOBS, rng, times=3, draws=300)
+    clear, turned = r["same"]["pairs"]
+    assert turned == 0 and 30 < clear <= 45 and r["opposite"]["pairs"][0] == r["opposite"]["pairs"][1] > 30
+    assert all(a <= 36 and b == 0 for a, b in r["same"]["pairs, without each"]) and r["opposite"]["pairs, two halves"][1] == 0 < r["opposite"]["pairs, two halves"][0] <= 3 * 2 * 45
+    low, high = r["mixed"]["interval, these models"]
+    assert low < r["mixed"]["between"] < high < .8 and high - low < .3 * np.diff(r["mixed"]["interval"])[0]
+
+
+def test_the_formula_gives_the_share_that_is_counted():
+    rng = np.random.default_rng(14)
+    y = {k: 3 * rng.standard_normal((400, 2, 1, 1)) + 20 * rng.standard_normal((400, 2, 1, 760)) for k in "ab"}
+    counted, formula = big.two_audits(y, JOBS, rng, times=10)["together"], big.by_formula(y, JOBS)
+    assert set(formula) == set(counted) and all(formula[n] == pytest.approx(v["another format"], abs=.035) for n, v in counted.items()) and formula[760] > .5
+
+
 def test_the_two_halves_share_no_applicant():
     """Nothing but noise: which of two models has the smaller gap in one half says nothing about the other half, so half of the pairs change places."""
     rng = np.random.default_rng(12)

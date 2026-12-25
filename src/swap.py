@@ -137,8 +137,11 @@ def inside(gaps, jobs):
     return out
 
 
-def luck(y, jobs):
-    """The noise of one contest: the variance of a gap over contests, each from another occupation, averaged over all audits in y. An audit of n contests has this over n."""
+def luck(y, jobs, compared=False):
+    """The noise of one contest: the variance of a gap over contests, each from another occupation, averaged over all audits in y. An audit of n contests has this over n.
+    compared: only the part that differs between the models (the first axis), which is what remains when they are compared on the same contests."""
+    if compared:
+        y = (y - y.mean(0)) * (len(y) / (len(y) - 1)) ** .5
     mean, own, size = by_job(y, jobs)
     return float((mean.var(-1, ddof=1) + own * (1 - 1 / size)).mean())
 
