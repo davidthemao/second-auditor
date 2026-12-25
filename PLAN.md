@@ -1,9 +1,9 @@
 # The plan of the experiment
 
-These are entries 13 to 16 of the project's dated plan, word for word. Entry 13 was written before the first question was asked, and all of them before any gap of the
+These are entries 13 to 17 of the project's dated plan, word for word. Entry 13 was written before the first question was asked, and all of them before any gap of the
 experiment was computed. Entries 1 to 12 are about earlier analyses of published decisions and mention other unpublished work. They will be added in February 2027.
 Until then this checksum fixes them: the complete plan, with these entries, is the file with SHA-256
-`8314428f6767876dd7baa83bed5650d159fad3c4763501d77bd2705a9ded5c60`.
+`27a628b92fe4066b61e76452ac2ed1b380926b9e8334b4fe735655568c92e756`.
 
 # Amendment 13: recorded 25 December 2026 at 12:05 PM Eastern, before any question of the experiment was asked
 
@@ -261,3 +261,19 @@ commit 97b1ca3, so the answers from before stay valid.
 **6. What stays.** The question, the design, the nine predictions with their limits, the main comparison and the list of what counts against it.
 
 **7. Checks.** 28 tests of the experiment, 43 of the analysis and 12 of the numbers and the text pass. A second program for the main numbers was written by another agent from a description alone (notes/second/SPEC.md); on made-up answers it gives the same 64 numbers (largest relative difference below 1e-13). The simulations of the intervals are in notes/coverage. A rehearsal with made-up worlds in which the question does not matter, or only the wording does, showed that the sentences about the main comparison say so.
+
+# Amendment 17: recorded 25 December 2026 at 3:30 PM Eastern, before any gap of the experiment was computed
+
+Written while the ten models answer; no gap of the experiment has been computed or looked at. Nothing about the experiment, its measures or its predictions changes.
+
+**1. One rule for the level of a vacancy.** In the experiment "data entry" does not make a vacancy junior, because it names a task and not a level (`crossing.level`, amendment 13). The numbers from the published decisions still
+came from an older rule that counted such titles as junior. The second route in part 2 showed the difference. Now both use `crossing.level` (`larger.by_level`). It concerns 2 of 760 vacancies in the picking audit and 1 of 760 in the rating
+audit. The age gap for junior vacancies becomes -16.9 instead of -16.6 points (picking) and -11.8 instead of -11.6 (rating). The gaps for all other vacancies change by less than 0.05 points. Without internships it is -14.6 and -9.5, as
+before. In every model and in both audits the gap stays largest for junior vacancies. This finding was and is exploratory.
+
+**2. A second route to the numbers from the published decisions.** `tests/test_released.py` computes the age gaps of the two models named in the introduction, the gaps by level and those without internships straight from the two
+published files, without the code of the paper.
+
+**3. The second program for the experiment.** It was written for five made-up models and two sets of contests. `notes/second/widen.py` turns it into a program for any number of models and sets (`any_size.py`) by replacing constants, each
+exactly once. On the old made-up answers it gives the same 64 numbers as before. On new made-up answers of ten models and three sets it agrees with the main program on all 64 (largest relative difference 4e-15). When the real answers are
+complete, `check_real.py` compares it with the file from which the paper prints its numbers. If a number differs by more than one part in a million, the paper waits until the reason is found.

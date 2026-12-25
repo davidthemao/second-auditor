@@ -7,12 +7,14 @@ products of different occupations enter. And a rated applicant has no rival, so 
 """
 import json
 import pathlib
+import re
 import sys
 
 import numpy as np
 
 import bone
 import contests as t
+import crossing as c
 import swap as w
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -99,6 +101,20 @@ def converge(y, jobs, rng, times=300):
     return out
 
 
+def by_level():
+    """The age gap by the level of the vacancy, in points of the audits' own scoring, under the rule of the crossed experiment (`crossing.level`)."""
+    out = {}
+    for form in ("choice", "rating"):
+        x, _, tools = bone.decisions(form)
+        x, titles = bone.top(x) if form == "rating" else x, bone.titles(form)
+        gap = 100 * (x[:, bone.member("old")].mean(1) - x[:, bone.member("young")].mean(1))  # [case, model]
+        level = np.array([c.level(f"Title: {name}") for name in titles])
+        rest = (level == "junior") & ~np.array([bool(re.search(r"\b(?:intern|internship|co-op)\b", name, re.I)) for name in titles])
+        out[form] = {"vacancies": {k: int((level == k).sum()) for k in bone.KINDS}, "gap": {k: float(gap[level == k].mean()) for k in bone.KINDS},
+                     "by model": {k: gap[level == k].mean(0).tolist() for k in bone.KINDS}, "models": tools, "junior without internships": {"vacancies": int(rest.sum()), "value": float(gap[rest].mean())}}
+    return out
+
+
 def main(draws=2000):
     y, jobs, tools = gaps()
     out = {"tools": tools, "cases in each format": int(len(jobs)), "draws": draws}
@@ -109,6 +125,7 @@ def main(draws=2000):
     out["two audits"] = two_audits(y, jobs, np.random.default_rng(20261225))
     out["the smaller gap"] = smaller_gap(y, jobs, np.random.default_rng(20261226))
     out["converge"] = converge(y, jobs, np.random.default_rng(20261227))
+    out["by level"] = by_level()
     return out
 
 

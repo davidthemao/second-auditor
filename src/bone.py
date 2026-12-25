@@ -65,6 +65,14 @@ def decisions(form, suffix="_fine"):
     return x, d.drop_duplicates("experiment_id").set_index("experiment_id").soc_code.loc[ids].to_numpy(), models
 
 
+def titles(form):
+    """The title of the vacancy in every application, in the order of `decisions`."""
+    d = pd.read_csv(DATA / f"{FILES[form]}.csv.gz", usecols=["model", "experiment_id", "variant_idx", "prompt"])
+    d = d[(d.model == "qwen_35b_fine") & (d.variant_idx == 0)].sort_values("experiment_id")
+    assert d.experiment_id.is_unique
+    return [re.search(r"Vacancy:.*?Title: ([^\n]+)", p, re.S)[1] for p in d.prompt]
+
+
 def top(rating, share=.5):
     """Chance of being in the best `share` of all ratings that a model gave; ties at the cut-off are split by chance."""
     out = np.empty_like(rating)

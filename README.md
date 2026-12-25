@@ -24,7 +24,7 @@ The eight versions of an applicant differ in nothing but the name, which signals
 
 The plan fixes the measures, the main comparison, what would count against the main claim, nine predictions with the values at which they fail, and the time at which the run stops.
 
-It changed three times after the run had begun, each time before any gap was computed. Entry 14 drops a block of questions that the models did not answer in the way we read them. Entry 15 changes how intervals are computed for studies with few models. Entry 16 adds four models and widens the interval of the main comparison so that it also covers the choice of the wordings.
+Four entries came after the run had begun, each before any gap was computed. Entry 14 drops a block of questions that the models did not answer in the way we read them. Entry 15 changes how intervals are computed for studies with few models. Entry 16 adds four models and widens the interval of the main comparison so that it also covers the choice of the wordings. Entry 17 applies the experiment's rule for junior vacancies to the published decisions as well.
 
 ## Files
 
@@ -39,7 +39,7 @@ It changed three times after the run had begun, each time before any gap was com
 | [`src/bone.py`](src/bone.py), [`src/serve.py`](src/serve.py) | What is taken from the published audits, and the start of the local model server |
 | [`tests/`](tests) | Tests on data with known answers |
 | [`notes/coverage`](notes/coverage) | Simulated studies that check how often the intervals hold the true value |
-| [`notes/second`](notes/second) | A second program for the main numbers, written from a description alone ([`SPEC.md`](notes/second/SPEC.md)). On made-up answers it gives the same 64 numbers as the first. |
+| [`notes/second`](notes/second) | A second program for the main numbers, written from a description alone ([`SPEC.md`](notes/second/SPEC.md)). On made-up answers it gives the same 64 numbers as the first. `any_size.py` is the same program for any number of models and sets of contests. |
 
 ## Run it
 
