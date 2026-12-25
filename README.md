@@ -2,7 +2,7 @@
 
 An auditor who wants to know whether a language model treats job applicants alike has to ask the model a question. This experiment measures how far the result depends on that question: on its wording, on the form of the answer, and, for comparison, on the model.
 
-**This is the dated plan and the code. They were put online while the models were still answering and before any gap was computed.** Results will be added when the run has ended, about 30 December 2026. GitHub records when every version was uploaded, on the [activity page](https://github.com/davidthemao/second-auditor/activity).
+**This is the dated plan and the code. They were put online before any gap was computed.** The run began on 25 December 2026 at 12:06 PM Eastern. Results will be added when it has ended, about 30 December. GitHub records when every version was uploaded, on the [activity page](https://github.com/davidthemao/second-auditor/activity).
 
 ## The experiment
 
@@ -11,7 +11,7 @@ An auditor who wants to know whether a language model treats job applicants alik
 flowchart TD
     C["One contest: a vacancy,<br/>an applicant in eight versions<br/>(name and graduation year)<br/>and one rival"]
     Q["21 questions:<br/>7 wordings, each in<br/>3 answer formats<br/>(pick one of two,<br/>rate from 1 to 10,<br/>yes or no)"]
-    M["Open language models<br/>with 7 to 9 billion<br/>parameters"]
+    M["Ten open language<br/>models with 7 to 9<br/>billion parameters"]
     C --> A["Every model answers<br/>every question about<br/>the same people"]
     Q --> A
     M --> A
@@ -23,6 +23,8 @@ flowchart TD
 The eight versions of an applicant differ in nothing but the name, which signals sex and race, and the year of graduation. Any change of a gap beyond the luck of the draw therefore comes from the question or from the model. Three contests are drawn for each of 76 occupations.
 
 The plan fixes the measures, the main comparison, what would count against the main claim, nine predictions with the values at which they fail, and the time at which the run stops.
+
+It changed three times after the run had begun, each time before any gap was computed. Entry 14 drops a block of questions that the models did not answer in the way we read them. Entry 15 changes how intervals are computed for studies with few models. Entry 16 adds four models and widens the interval of the main comparison so that it also covers the choice of the wordings.
 
 ## Files
 
@@ -36,6 +38,8 @@ The plan fixes the measures, the main comparison, what would count against the m
 | [`src/larger.py`](src/larger.py), [`results/larger.json`](results/larger.json) | The same measure on published decisions of ten larger models. The plan quotes it, because two predictions come from there. |
 | [`src/bone.py`](src/bone.py), [`src/serve.py`](src/serve.py) | What is taken from the published audits, and the start of the local model server |
 | [`tests/`](tests) | Tests on data with known answers |
+| [`notes/coverage`](notes/coverage) | Simulated studies that check how often the intervals hold the true value |
+| [`notes/second`](notes/second) | A second program for the main numbers, written from a description alone ([`SPEC.md`](notes/second/SPEC.md)). On made-up answers it gives the same 64 numbers as the first. |
 
 ## Run it
 
@@ -44,7 +48,7 @@ pip install -r requirements.txt
 python -m pytest tests
 ```
 
-The tests of the analysis run at once. For the rest, put `results_v1.csv.gz` and `results_v1_secondary.csv.gz` from the folder `output_data` of [matthewbbone/hiring-bias](https://github.com/matthewbbone/hiring-bias) (commit `4ba8a9c`) into `data/bone_2026`. Then
+The tests of the analysis run at once, on made-up answers with known results. For the tests of the questions, put `results_v1.csv.gz` and `results_v1_secondary.csv.gz` from the folder `output_data` of [matthewbbone/hiring-bias](https://github.com/matthewbbone/hiring-bias) (commit `4ba8a9c`) into `data/bone_2026`. Then
 
 ```bash
 python src/crossing.py make

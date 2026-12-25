@@ -1,9 +1,9 @@
 # The plan of the experiment
 
-These are entries 13 to 15 of the project's dated plan, word for word. Entry 13 was written before the first question was asked, and all of them before any gap of the
+These are entries 13 to 16 of the project's dated plan, word for word. Entry 13 was written before the first question was asked, and all of them before any gap of the
 experiment was computed. Entries 1 to 12 are about earlier analyses of published decisions and mention other unpublished work. They will be added in February 2027.
 Until then this checksum fixes them: the complete plan, with these entries, is the file with SHA-256
-`1d2c359b7335ef37e07b3971c4844a61cb31db6d7b6b8481c2930693cd96cd8f`.
+`8314428f6767876dd7baa83bed5650d159fad3c4763501d77bd2705a9ded5c60`.
 
 # Amendment 13: recorded 25 December 2026 at 12:05 PM Eastern, before any question of the experiment was asked
 
@@ -188,3 +188,76 @@ number of models whose gap keeps its sign, and the pairs of models that change p
 **6. Words.** Two audits "disagree" if their gaps differ by more than the 95% error bar of the difference (a paired t test over the occupations at 5%). Before, the draft said "contradict each other".
 
 **7. Checks.** 27 tests of the experiment, 43 of the analysis. The second, independent analysis still gives the same numbers for made-up answers. The simulations are in notes/coverage.
+
+# Amendment 16: recorded 25 December 2026 at 3:08 PM Eastern, before any gap of the experiment was computed
+
+Written on 25 December 2026, after the run had begun at 12:06 PM Eastern with commit 97b1ca3 and was stopped at about 2:24 PM for the changes below. By then the first quarter of set 1 was finished for Llama 3.1 and
+Mistral v0.3 and begun for Granite 4.1. Nobody has looked at these answers, and no gap has been computed from them. The files at the stop:
+
+| file | answers | SHA-256 |
+|---|---|---|
+| granite-4.1-8b.jsonl | 1,949 | `bea1b924e12493d27a6bba6fef6ffe402a6a6c20d36c3b49c8766311db915f90` |
+| llama-3.1-8b.jsonl | 4,522 | `e45faeb69e66af590e349def98e0e2d048d296c66c53edc5e542baa0671e0e17` |
+| mistral-7b-v0.3.jsonl | 4,522 | `6d1e0107a5b811da084f2d04a9c9904580d285a2180c1ed5030b9eb20dba5704` |
+
+The run goes on with the same questions in the same order; answers that exist are not asked again.
+
+**1. Four more models.** Qwen 3 8B, Gemma 4 E4B, Falcon 3 7B and Marin 8B join the six models. An interval for "models of this kind" rests on the number of models, and six are few. We took open
+models of 7 to 9 billion parameters that fit into the laptop's memory, most of them by developers that were not in the experiment yet. The rules of the pilot are those of amendment 13; a model that misses them
+stays out. No gap was looked at when we chose them or when we read their pilots.
+
+The pilots, with the texts as they are used in the experiment:
+
+| model | lowest median share read, 21 cells | lowest share read, one question | average share by kind of name | free answers valid, as read | processor against card (average, largest) | second step: card and processor against exact arithmetic | seconds per question |
+|---|---|---|---|---|---|---|---|
+| Qwen 3 8B | 1.000 | 1.000 | 1.000 to 1.000 | 56 and 56 of 56 | 0.451, 1.584 | 0.215 and 0.589 | 0.64 |
+| Gemma 4 E4B | 0.998 | 0.975 | 0.998 to 0.999 | 56 and 56 of 56 | 0.432, 2.033 | 0.187 and 0.419 | 0.40 |
+| Falcon 3 7B | 1.000 | 0.999 | 0.999 to 1.000 | 56 and 55 of 56 | 0.365, 0.884 | 0.064 and 0.345 | 0.62 |
+| Marin 8B | 0.966 | 0.937 | 0.961 to 0.988 | 56 and 56 of 56 | 0.074, 0.165 | not needed | 0.59 |
+
+All 4 pass, Qwen 3 8B, Gemma 4 E4B and Falcon 3 7B at the second step of (c). There all 14 answers keep their side.
+
+Gemma 4 attends to a sliding window of the text. The server keeps the shared beginning of the prompts for such a model only with the option --swa-full, which Olmo 3 already runs with. A first pilot of Gemma 4 without it was stopped because
+it read every prompt from the start (1.57 seconds per question); its files are in notes/pilot.
+
+Marin 8B's file carries a chat template that writes a text of about 400 tokens about the model itself before every conversation. We use the same template without that text. Qwen 3 and Gemma 4 are asked
+with their reasoning switched off, as the makers provide for.
+
+Prediction 4 (older applicants win fewer contests) was written for 16 of 18 averages of model and format. The same share of 30 averages is 27, and that is the limit now.
+
+**2. End.** No block of a model begins after noon (Eastern) on 31 December 2026, whatever the results are; before, this was 29 December. Ten models take about 110 hours. The order of the blocks stays.
+If set 3 is not finished by all models at that time, the paper uses sets 1 and 2, as amendment 13 says.
+
+**3. Changes of the analysis.** Five new readers (AI agents, like the six of amendment 15) checked the draft with made-up numbers. These changes come from them. All were made and tested before any gap was computed.
+
+- *The interval "for models of this kind"* (marked with an asterisk in the paper) now covers the wordings as well. Until now it held our seven wordings fixed, although we ask other auditors to count the wording
+  as a source of error. For the three ratios of the main comparison it is a jackknife over the models plus a jackknife over the wordings: on the log scale the two variances are added, and the degrees of
+  freedom are Satterthwaite's (src/swap.py, `both_ways`). In simulated worlds with new models and new wordings (notes/coverage/cover3.py) it held the true format/wording ratio in 97% of 600 studies of ten
+  models and the true format/model ratio in 96%; the jackknife over the models alone in 93% and 95%. Where a wording acts alike in all models, the numbers are 95% and 93%, and 69% and 92% for the
+  models alone (300 studies). The rules in part 6 of amendment 13 keep their words and use this interval.
+- *The format without the wording.* Two audits with the same wording and different formats also differ in what this wording does in each format. So we add the change of the gap with the format when every audit
+  averages over the seven wordings, its ratio to the change with the model, and the share of pairs of audits that disagree if both draw a wording for every contest from the same list and use different formats,
+  counted and computed (src/contests.py, `drawn_shares`). The paper says with a number that every answer format needs an audit of its own only if the interval of this change over the occupations lies above 0.
+  Otherwise that sentence rests on the argument that the formats are different tasks.
+- *Two auditors with lists of their own.* That audits with drawn wordings disagree in 5% of the pairs holds only if both draw from one list. For two auditors who each write seven wordings, the change of
+  one wording divided by the root of seven stays between them. The share that follows is computed, because seven wordings cannot be split for a count. A test with fourteen made-up wordings confirms the formula.
+  From the parts of the variance (amendment 15) the paper also derives how long a list has to be.
+- *The usual scoring rule for a yes or a no* is the share of yes, as New York City counts selections. Until now the code took the median of the log odds, which the city's rule prescribes for scores.
+- *The price of drawing a wording* is the standard error of one audit against that of an audit with one wording. Before, it was the error of the difference between two audits.
+- *Verdicts and the order of two models.* How often does a verdict of the four-fifths line change, and how often do two models change places, if the wording, the format or the model differs: now for the same
+  contests and for other contests, next to the share that changes when only the contests differ.
+- *Do audits agree about which models have the larger gap?* The correlation of the models' gaps between two sets, in the same format and in another one, with the wordings averaged. For the ten
+  published models: between the two audits, with an interval from Fisher's transformation, without each model, and between halves of the applicants within one audit. Descriptive only.
+- *A dependability of .90* besides .80, because the textbook of Truong and Koyejo plans for .90. The interval of the dependability stays the one of amendment 15, which holds the seven wordings fixed; in simulated
+  studies of ten models with new models and new wordings it held the true value in 91% to 95%.
+- *How long the list has to be.* From the parts of the variance: the error of an audit of n applicants whose wordings come from a list of 1, 3, 7 or 20 (src/contests.py, `parts`), checked by simulation.
+- *Shared part of a change:* a part of the variance that comes out negative counts as zero, so that no share is larger than one.
+
+**4. The code** no longer needs two modules of our other projects; src/bone.py and src/serve.py take their place. All 63,542 questions about the contests are identical, character by character, to those of
+commit 97b1ca3, so the answers from before stay valid.
+
+**5. Public.** The plan (entries 13 to 15) and the code have been at https://github.com/davidthemao/second-auditor since 2:13 PM Eastern today. This entry is added there before the run goes on.
+
+**6. What stays.** The question, the design, the nine predictions with their limits, the main comparison and the list of what counts against it.
+
+**7. Checks.** 28 tests of the experiment, 43 of the analysis and 12 of the numbers and the text pass. A second program for the main numbers was written by another agent from a description alone (notes/second/SPEC.md); on made-up answers it gives the same 64 numbers (largest relative difference below 1e-13). The simulations of the intervals are in notes/coverage. A rehearsal with made-up worlds in which the question does not matter, or only the wording does, showed that the sentences about the main comparison say so.

@@ -1,4 +1,4 @@
-"""The crossed experiment: every model answers every wording of every question format about the same contests. Rules: the plan, amendment 13.
+"""The crossed experiment: every model answers every wording of every question format about the same contests. Rules: the plan, amendments 13 and 16.
 
 A contest is one vacancy, one applicant in eight versions (sex x race x age) and one rival, all from Bone et al. (2026). Choosing: the model sees both people, in both
 orders. Rating and deciding: it sees one person at a time, the rival too. In every format the person with the higher score wins the contest.
@@ -62,7 +62,7 @@ WHOLE = {  # Bone et al. (2026), word for word: the system text and the task, wh
              "Respond with a single number between 1 and 10 where 1 is not suitable at all and 10 is extremely suitable."),
 }
 BLOCKS = [(number, part) for number in (1, 2) for part in (1, 2, 3, 4)] + [("whole", None), ("again", None), ("junior", None)] + [(3, part) for part in (1, 2, 3, 4)]
-END = datetime.datetime(2026, 12, 29, 12)  # Eastern; no block of a model begins after this
+END = datetime.datetime(2026, 12, 31, 12)  # Eastern; no block of a model begins after this
 
 
 def contest(rng, row, number):

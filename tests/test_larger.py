@@ -42,6 +42,22 @@ def test_which_of_two_models_has_the_smaller_gap():
     assert r["b"]["the same question"] == 0 and r["b"]["whole"] == r["b"]["another format"] == 1  # 1, 5, 9, 13 against 1, 15, 9, 39: only the middle two change places
 
 
+def test_whether_two_audits_agree_about_the_models():
+    """In "a" both audits see the same models, in "b" each sees its own; within one audit both are steady."""
+    rng = np.random.default_rng(3)
+    level, luck = 4 * rng.standard_normal((200, 1, 1, 1)), lambda: 20 * rng.standard_normal((200, 2, 1, 760))
+    r = big.converge({"a": level + luck(), "b": 4 * rng.standard_normal((200, 2, 1, 1)) + luck()}, JOBS, rng, times=5)
+    steady = 16 / (16 + 400 / 380)
+    assert r["a"]["within"] == pytest.approx([steady] * 2, abs=.02) == r["b"]["within"] and r["a"]["between"] == pytest.approx(16 / (16 + 400 / 760), abs=.02) and abs(r["b"]["between"]) < .2
+    low, high = r["b"]["interval"]
+    assert low < r["b"]["between"] < high and high - low == pytest.approx(2 * 1.96 / 197 ** .5, abs=.02) and len(r["a"]["without each"]) == 200
+    one = np.array(r["b"]["one division"])  # [model, audit, half], for the figure
+    assert one.shape == (200, 2, 2) and np.corrcoef(one[:, 0].T)[0, 1] == pytest.approx(steady, abs=.02) and abs(np.corrcoef(one[:, 0, 0], one[:, 1, 0])[0, 1]) < .2
+    assert r["a"]["same sign"] > 170 and r["a"]["same sign, two models"] == pytest.approx(100, abs=15)
+    down = big.converge({"a": -50 + level + luck()}, JOBS, rng, times=1)["a"]
+    assert down["same sign"] == 200 == down["same sign, two models"]  # all models lean the same way: the count says nothing about a model
+
+
 def test_the_two_halves_share_no_applicant():
     """Nothing but noise: which of two models has the smaller gap in one half says nothing about the other half, so half of the pairs change places."""
     rng = np.random.default_rng(12)

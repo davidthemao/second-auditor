@@ -1,4 +1,4 @@
-"""The same measure on published decisions (Bone et al. 2026): ten tuned models of 14 to 35 billion parameters, choosing and rating. Rules: the plan, amendment 13.
+"""The same measure on published decisions (Bone et al. 2026): ten tuned models of 14 to 35 billion parameters, choosing and rating. Rules: the plan, amendments 13, 15 and 16.
 
     python larger.py [DRAWS]            writes results/larger.json
 
@@ -77,6 +77,28 @@ def smaller_gap(y, jobs, rng, times=300):
     return out
 
 
+def converge(y, jobs, rng, times=300):
+    """Do the two audits agree about which models have the larger gap? {comparison: {"between": the correlation of the models' gaps between the audit that asks to choose and the one that
+    asks to rate, all cases; "interval": Fisher's, 95%; "without each": the same without each model; "within": in each audit between two halves of the cases of every occupation, the mean
+    over `times` divisions; "one division": the gaps in the first of them, for a figure; "same sign": models whose gap has the same sign in both audits; "same sign, two models": the same count if the second audit is about another model}}.
+    y: {comparison: [tool, format, 1, case]}, sorted by occupation"""
+    n, out, r = len(np.unique(jobs)), {}, lambda a, b: float(np.corrcoef(a, b)[0, 1])
+    for group, z in y.items():
+        z = z[:, :, 0].reshape(len(z), 2, n, -1)
+        whole, k, within, first = z.mean((2, 3)), z.shape[-1] // 2, [], None
+        for _ in range(times):
+            order = rng.permuted(np.tile(np.arange(z.shape[-1]), (n, 1)), axis=1)[None, None]
+            half = [np.take_along_axis(z, order[..., part * k:(part + 1) * k], 3).mean((2, 3)) for part in (0, 1)]
+            within.append([r(half[0][:, f], half[1][:, f]) for f in (0, 1)])
+            first = np.stack(half, -1) if first is None else first  # [model, format, half]
+        m, between = len(z), r(whole[:, 0], whole[:, 1])
+        ends = np.tanh(np.arctanh(between) + 1.96 / (m - 3) ** .5 * np.array([-1, 1]))
+        alike = np.sign(whole[:, None, 0]) == np.sign(whole[None, :, 1])  # [the model that chooses, the model that rates]
+        out[group] = {"between": between, "interval": ends.tolist(), "without each": [r(np.delete(whole[:, 0], i), np.delete(whole[:, 1], i)) for i in range(m)], "within": np.mean(within, 0).tolist(), "one division": first.tolist(),
+                      "same sign": int(np.trace(alike)), "same sign, two models": float(m * alike[~np.eye(m, dtype=bool)].mean())}
+    return out
+
+
 def main(draws=2000):
     y, jobs, tools = gaps()
     out = {"tools": tools, "cases in each format": int(len(jobs)), "draws": draws}
@@ -86,6 +108,7 @@ def main(draws=2000):
     out["gap"] = {k: v[:, :, 0].mean(-1).tolist() for k, v in y.items()}
     out["two audits"] = two_audits(y, jobs, np.random.default_rng(20261225))
     out["the smaller gap"] = smaller_gap(y, jobs, np.random.default_rng(20261226))
+    out["converge"] = converge(y, jobs, np.random.default_rng(20261227))
     return out
 
 
@@ -96,5 +119,7 @@ if __name__ == "__main__":
         v = r[k]
         print(f"{k:14}", "; ".join(f"{a} {b['value']:.2f} {np.round(b['interval'], 2)} models {np.round(b['models'], 2)}" for a, b in v["change"].items()), "| format / model", round(v["ratio"]["value"], 2), np.round(v["ratio"]["interval"], 2), np.round(v["ratio"]["models"], 2))
     print("another model has the smaller gap, pairs of models:", r["the smaller gap"])
+    for group, v in r["converge"].items():
+        print(f"{group:14} correlation between the audits {v['between']:.2f} {np.round(v['interval'], 2)}, without one model {min(v['without each']):.2f} to {max(v['without each']):.2f}, within {np.round(v['within'], 2)}; same sign {v['same sign']}, two models {v['same sign, two models']:.1f}")
     for group, v in r["two audits"].items():
         print(f"{group:14}", "; ".join(f"{size}: " + ", ".join(f"{k} {100 * x:.0f}%" for k, x in z.items()) for size, z in v.items()))

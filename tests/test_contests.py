@@ -94,7 +94,9 @@ def test_the_gap_is_the_same_in_every_format():
     assert y[t.AGE].mean() == pytest.approx(direct) and direct < -8 and all(np.allclose(v, 0) for k, v in y.items() if k != t.AGE)
     assert t.margin(edge)[t.AGE].mean() == pytest.approx(-.5 * t.UNIT / edge[0, 0, 0].std())
     x = t.scores(value, COLUMNS)
-    assert np.allclose(x[:, 1:].mean((-2, -1)), .5) and np.allclose(x[:, 1], x[:, 2]) and 0 < x[:, 0].min() < x[:, 0].max() < 1
+    assert np.allclose(x[:, 1].mean((-2, -1)), .5) and set(np.unique(x[:, 1])) <= {0, .5, 1} and 0 < x[:, 0].min() < x[:, 0].max() < 1  # ratings: above the median or not
+    yes = value[2, COLUMNS.index((bone.GROUPS[3], "alone", "decide", c.WORDINGS[4]))]
+    assert np.allclose(x[2, 2, 4, :, 3], np.exp(yes) / (1 + np.exp(yes)))  # yes or no: the chance of a yes
 
 
 def test_impact_ratio_and_verdicts():
@@ -105,6 +107,7 @@ def test_impact_ratio_and_verdicts():
     v = t.verdicts(x, [sets, sets])[t.AGE]
     assert v["below"] == [0, 1] and np.min(v["ratio"]) == pytest.approx(.76) and v["disagree"]["applicants"] == 0
     assert v["disagree"]["wording"] == pytest.approx(6 / (2 * 3 * 21)) and v["disagree"]["format"] == pytest.approx(2 / (2 * 7 * 3)) and v["disagree"]["model"] == pytest.approx(1 / 21)
+    assert all(v["disagree"][f"{k} and applicants"] == pytest.approx(v["disagree"][k]) for k in t.KINDS)  # both sets show the same
     x[1, 0, 0, 100:112, :] = 1.  # now in the first set only
     assert t.verdicts(x, [sets])[t.AGE]["disagree"]["applicants"] == pytest.approx(1 / 42)
     exact = np.zeros((1, 1, 1, 100, 8)); exact[..., :50, :] = 1.; exact[..., 40:50, :] = np.where(OLD, 0., 1.)
@@ -129,6 +132,34 @@ def test_error_bars_hold_for_the_question_that_was_asked_only():
     few = t.two_audits(moved, JOBS, SETS, rng, times=5, contests=19)
     assert .05 < few["another wording"]["beyond"] < r["another wording"]["beyond"]
     assert t.two_audits(moved[..., SETS == 1], JOBS[SETS == 1], SETS[SETS == 1], rng) == {}
+
+
+def test_drawn_wordings_tell_a_format_from_a_wording():
+    """The wordings act differently in every format, and the formats agree on average over the wordings: two audits with one wording in two formats disagree, two with drawn wordings
+    do not. With an effect of the format on top both do, as often as computed."""
+    rng = np.random.default_rng(14)
+    own = 5 * rng.standard_normal((30, 3, 7, 1))
+    own, base = own - own.mean(2, keepdims=True), 20 * rng.standard_normal((30, 3, 7, 152))
+    r = t.two_audits(base + own, JOBS, SETS, rng, times=10)
+    assert r["another format"]["beyond"] > .2 and all(abs(r[k]["beyond"] - .05) < .015 for k in (t.DESIGNS[4], t.DESIGNS[7])) and list(r) == list(t.DESIGNS)
+    y = base + own + 4 * rng.standard_normal((30, 3, 1, 1))
+    r, luck = t.two_audits(y, JOBS, SETS, rng, times=10), t.nearby({"a": y}, JOBS, SETS)["other applicants, each"]
+    each, even = t.w.moves({"a": y}, JOBS, 200), t.w.moves({"a": y.mean(2, keepdims=True)}, JOBS, 200)
+    share = t.drawn_shares({"a": even["format"]}, {"a": each["wording"]}, luck)
+    assert share["value"] == pytest.approx(r[t.DESIGNS[7]]["beyond"], abs=.02) and share["interval"][0] < share["value"] < share["interval"][1] and .15 < share["value"] < r["another format"]["beyond"]
+
+
+def test_two_auditors_with_lists_of_their_own():
+    """Fourteen wordings, seven for each auditor: the count of disagreements against the share that is computed from the change of one wording."""
+    rng, counted, formula, at = np.random.default_rng(15), [], [], np.arange(152)
+    for _ in range(100):
+        y = 20 * rng.standard_normal((12, 1, 14, 152)) + 8 * rng.standard_normal((12, 1, 14, 1))
+        a, b = y[:, 0, :7][:, rng.integers(7, size=152), at], y[:, 0, 7:][:, rng.integers(7, size=152), at]
+        counted.append(t.beyond(a - b).mean())  # 152 contests in each audit
+        change = {"a": t.w.moves({"a": y}, np.arange(152), 2)["wording"]}
+        formula.append(t.drawn_shares(t.own_lists(change), change, {"a": 20 * (2 / 152) ** .5}, 152, measured=152)["value"])
+    assert np.mean(formula) == pytest.approx(np.mean(counted), abs=.03) and np.mean(formula) > .3
+    assert t.own_lists(change, 1)["a"]["square"] == change["a"]["square"] and t.drawn_shares(t.own_lists(change, 1e9), change, {"a": 1.})["value"] == pytest.approx(.05, abs=1e-4)
 
 
 def test_the_share_that_is_computed_from_the_change_holds_the_true_one():
@@ -174,6 +205,8 @@ def test_the_size_of_a_gap_and_the_price_of_a_random_wording():
     bars = t.mean_of([t.two_audits(z, JOBS, k, rng) for k in t.redrawn(JOBS, SETS, rng, 40)])
     assert bars["a new wording for every contest"]["bar"] / bars["the same question"]["bar"] == pytest.approx((1 + (16 * 6 / 7) / 400) ** .5, abs=.008)
     assert bars["the same question"]["bar"] == pytest.approx((2 * 400 / 76) ** .5, abs=.08)
+    own = t.mean_of([t.bars(z + 10 * rng.standard_normal(152), k, rng) for k in t.redrawn(JOBS, SETS, rng, 40)])  # the bar of one audit also holds what a contest does to all questions
+    assert own["one wording"] == pytest.approx((500 / 76) ** .5, abs=.12) and own["a random wording"] / own["one wording"] == pytest.approx((1 + (16 * 6 / 7) / 500) ** .5, abs=.008)
 
 
 def test_what_one_question_is_worth():
@@ -227,9 +260,22 @@ def test_one_study_for_every_format():
     exact = t.studies({"a": y}, JOBS)["rate"]
     v, x = exact["variance"], exact["a random wording"]
     assert v["the model"] / (v["the model"] + (v["the wording, alike in all models"] + v["the wording, different in each model"]) / 7 + (76 * v["luck"] + 6 / 7 * (v["the wording, alike in all models"] + v["the wording, different in each model"])) / x["needed"]) == pytest.approx(.8)
+    w = v["the wording, alike in all models"] + v["the wording, different in each model"]
+    assert v["the model"] / (v["the model"] + w / 7 + (76 * v["luck"] + 6 / 7 * w) / x["needed for .90"]) == pytest.approx(.9) if x["needed for .90"] else v["the model"] / 9 <= w / 7
     assert x["these contests"]["interval"][0] < x["these contests"]["dependability"] < x["these contests"]["interval"][1] <= 1
     weak = t.studies({"a": noise * rng.standard_normal((4, 3, 7, 152)) + 9 * rng.standard_normal((1, 3, 7, 1))}, JOBS)["choose"]
     assert weak["one wording"]["needed"] is None  # the wordings differ more than the models: no number of contests is enough
+
+
+def test_what_a_list_of_wordings_leaves():
+    """By simulation: how far an audit whose applicants get their wordings from a list lies from the gap over all wordings of this kind."""
+    rng, variance = np.random.default_rng(31), {"the wording, alike in all models": 3., "the wording, different in each model": 6., "luck": 400 / 76}
+    for listed, applicants in ((1, 76), (3, 76), (7, 304)):
+        stays, divided = t.parts(variance, listed)
+        effect = 3 * rng.standard_normal((4000, listed))
+        seen = np.take_along_axis(effect, rng.integers(listed, size=(4000, applicants)), 1).mean(1) + 20 / applicants ** .5 * rng.standard_normal(4000)
+        assert (seen ** 2).mean() == pytest.approx(stays + divided / applicants, rel=.1)
+    assert t.parts(variance, 1) == (9., 400.)
 
 
 def test_the_interval_of_the_dependability_holds_with_six_models():
@@ -248,7 +294,7 @@ def test_the_interval_of_the_dependability_holds_with_six_models():
 
 def test_two_models_change_places():
     y = np.zeros((3, 3, 7, 152)) + np.array([1., 2., 3.])[:, None, None, None]
-    assert t.places(y, SETS) == {"applicants": 0, "format": 0, "wording": 0}
+    assert t.places(y, SETS) == {"applicants": 0, "format": 0, "format and applicants": 0, "wording": 0, "wording and applicants": 0}
     y[2, 0, 0] = 0  # one question puts the last model first, so two of its three pairs turn
     p = t.places(y, SETS)
     assert p["wording"] == pytest.approx(2 * 6 / (3 * 3 * 21)) and p["format"] == pytest.approx(2 * 2 / (3 * 7 * 3)) and p["applicants"] == 0
@@ -256,6 +302,17 @@ def test_two_models_change_places():
     assert t.places(y, SETS)["wording"] == pytest.approx(.5 * 6 / (3 * 3 * 21))
     y[2, 0, 0], y[2, 0, 0, np.flatnonzero(SETS == 2)] = 3, 0
     assert t.places(y, SETS)["applicants"] == pytest.approx(2 / (3 * 21))
+    rng = np.random.default_rng(4)
+    p = t.places(5 + 1.5 * rng.standard_normal((60, 3, 1, 1)) + 20 * rng.standard_normal((60, 3, 7, 152)), SETS)  # models differ in every format, never in the wording
+    assert p["format and applicants"] > p["applicants"] + .02 and p["wording and applicants"] == pytest.approx(p["applicants"], abs=.01)
+
+
+def test_what_one_format_says_about_another():
+    """Half of what differs between the models belongs to the format: audits of one format correlate, less luck, and audits of two formats half as much."""
+    rng = np.random.default_rng(16)
+    y = 4 * rng.standard_normal((400, 1, 1, 1)) + 4 * rng.standard_normal((400, 3, 1, 1)) + 20 * rng.standard_normal((400, 3, 7, 152))
+    r, luck = t.converge(y, SETS), 400 / 7 / 76
+    assert r["the same format"] == pytest.approx(32 / (32 + luck), abs=.02) and r["another format"] == pytest.approx(16 / (32 + luck), abs=.07) and t.converge(y[:2], SETS) == {} == t.converge(y[..., SETS == 1], SETS[SETS == 1])
 
 
 def test_picking_a_question_pays_only_if_questions_differ():
@@ -338,7 +395,17 @@ def test_the_whole_way_with_known_floors():
     assert all(change[k]["value"] == pytest.approx(rate, rel=.3) for k in t.KINDS) and r["contests"] == 152 and r["won"] == pytest.approx(.45, abs=.06)
     assert all(r["gap"][k]["change"]["wording"]["value"] < 2 for k in r["gap"] if k != t.AGE)
     assert r["nearby"]["order of the two people"]["value"] < 4 and 0 <= r["nearby"]["scoring rule"]["interval"][0] <= r["nearby"]["scoring rule"]["interval"][1]
-    assert r["shared by the models"]["format"] < .6 and r["shared by the models"]["wording"] < .6  # every shift was drawn for its own model
+    assert 0 <= r["shared by the models"]["format"] < .6 and 0 <= r["shared by the models"]["wording"] < .6  # every shift was drawn for its own model
+    for k in ("format / wording", "format / model", "wording / model"):
+        (low, high), (a, b) = r["main"]["ratio"][k]["wider"], r["main"]["ratio"][k]["jackknife"]
+        assert low < high and high / low > (b / a) ** .9  # wordings drawn as well: hardly ever shorter
+    even = r["wordings averaged"]["change"]
+    assert 0 < even["format"]["value"] < r["main"]["change"]["format"]["value"] and 0 < even["model"]["value"] < r["main"]["change"]["model"]["value"]
+    drawn = r["computed shares"]["drawn wordings, another format"], r["computed shares"]["drawn wordings, another list"]
+    assert all(.05 <= x[76]["value"] < x[760]["value"] < r["computed shares"]["wording"][760]["value"] for x in drawn) and .05 <= drawn[0][76]["interval"][0]
+    assert abs(np.mean([z["two audits"][t.DESIGNS[7]]["beyond"] for z in r["gap"].values()]) - drawn[0][76]["value"]) < .03
+    assert all(1 <= z["bars"]["a random wording"] / z["bars"]["one wording"] < 1.1 for g, z in r["gap"].items() if g == t.AGE) and set(r["gap"][t.AGE]["converge"]) == {"the same format", "another format"}
+    assert set(r["verdicts"]["0.8"][t.AGE]["disagree"]) == {"applicants", *t.KINDS, *(f"{k} and applicants" for k in t.KINDS)}
     assert r["main"]["change"]["format"]["value"] == pytest.approx(change["format"]["value"] / 3 ** .5, rel=.25)  # the squares are averaged over the three comparisons
     assert len(r["rules"]) == 4 + 7 + 7 + 1 + 3 + 2 + 2 and r["rules"]["at least nine tenths of every answer read"]["change"] == r["main"]["change"] and all(x["change"]["wording"]["value"] > .5 for x in r["rules"].values())
     assert sum(r["age by level of the vacancy"]["vacancies"].values()) == 152 and min(r["age by level of the vacancy"]["vacancies"].values()) >= 8

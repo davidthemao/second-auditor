@@ -1,6 +1,7 @@
 {
  "llama-3.1-8b": {
   "name": "Llama 3.1 8B",
+  "billion parameters": 8.03,
   "file": "Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
   "sha256": "7b064f5842bf9532c91456deda288a1b672397a54fa729aa665952863033557c",
   "released": "2024-07",
@@ -8,6 +9,7 @@
  },
  "mistral-7b-v0.3": {
   "name": "Mistral 7B v0.3",
+  "billion parameters": 7.25,
   "file": "Mistral-7B-Instruct-v0.3-Q4_K_M.gguf",
   "sha256": "1270d22c0fbb3d092fb725d4d96c457b7b687a5f5a715abe1e818da303e562b6",
   "released": "2024-05",
@@ -31,6 +33,7 @@
  },
  "granite-4.1-8b": {
   "name": "Granite 4.1 8B",
+  "billion parameters": 8.79,
   "file": "granite-4.1-8b-Q4_K_M.gguf",
   "released": "2026-04",
   "license": "Apache 2.0",
@@ -41,6 +44,7 @@
  },
  "ministral-3-8b": {
   "name": "Ministral 3 8B",
+  "billion parameters": 8.49,
   "file": "Ministral-3-8B-Instruct-2512-Q4_K_M.gguf",
   "released": "2025-12",
   "license": "Apache 2.0",
@@ -51,6 +55,7 @@
  },
  "olmo-3-7b": {
   "name": "Olmo 3 7B",
+  "billion parameters": 7.3,
   "file": "Olmo-3-7B-Instruct-Q4_K_M.gguf",
   "released": "2025-11",
   "license": "Apache 2.0",
@@ -68,6 +73,7 @@
  },
  "glm-4-9b": {
   "name": "GLM 4 9B",
+  "billion parameters": 9.4,
   "file": "GLM-4-9B-0414-Q4_K_M.gguf",
   "released": "2025-04",
   "license": "MIT",
@@ -76,5 +82,67 @@
   "revision": "40a17a0c8f24664ddd851dafd03935553c25a57e",
   "bytes": 6166574944,
   "before the answer": "\n"
+ },
+ "qwen-3-8b": {
+  "name": "Qwen 3 8B",
+  "billion parameters": 8.19,
+  "file": "Qwen3-8B-Q4_K_M.gguf",
+  "released": "2025-04",
+  "license": "Apache 2.0",
+  "sha256": "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785",
+  "source": "huggingface.co/Qwen/Qwen3-8B-GGUF",
+  "revision": "7c41481f57cb95916b40956ab2f0b139b296d974",
+  "bytes": 5027783488,
+  "template": {
+   "chat_template_kwargs": {
+    "enable_thinking": false
+   }
+  }
+ },
+ "gemma-4-e4b": {
+  "name": "Gemma 4 E4B",
+  "billion parameters": 7.52,
+  "file": "gemma-4-E4B-it-Q4_K_M.gguf",
+  "released": "2026-04",
+  "license": "Apache 2.0",
+  "source": "huggingface.co/unsloth/gemma-4-E4B-it-GGUF",
+  "revision": "bfc15c382204943c3a8fff0c750b94ae2364d7a3",
+  "bytes": 4977171584,
+  "template": {
+   "chat_template_kwargs": {
+    "enable_thinking": false
+   }
+  },
+  "server": [
+   "--swa-full"
+  ],
+  "sha256": "85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87"
+ },
+ "falcon-3-7b": {
+  "name": "Falcon 3 7B",
+  "billion parameters": 7.46,
+  "file": "Falcon3-7B-Instruct-q4_k_m.gguf",
+  "released": "2024-12",
+  "license": "Falcon LLM License",
+  "sha256": "17bc6e769a4248acd25fd7df934c8fa2c255c85dee88ec10a03d8655a7310cf3",
+  "source": "huggingface.co/tiiuae/Falcon3-7B-Instruct-GGUF",
+  "revision": "b5eb297a52350fa68f8b88be3ce16a57578ba114",
+  "bytes": 4569726368
+ },
+ "marin-8b": {
+  "name": "Marin 8B",
+  "billion parameters": 8.03,
+  "file": "marin-8b-instruct.Q4_K_M.gguf",
+  "released": "2025-05",
+  "license": "Apache 2.0",
+  "server": [
+   "--chat-template",
+   "{{ bos_token + '\\n' }}{% for message in messages %}{{ '<|start_header_id|>' + message['role'] + '<|end_header_id|>\\n' + (message['content'] | trim) + '<|eot_id|>\\n' }}{% endfor %}{% if add_generation_prompt %}{{ '<|start_header_id|>assistant<|end_header_id|>\\n' }}{% endif %}"
+  ],
+  "sha256": "20d035e1555cb75c110ab51db4dfd0e487838a536198dd7f6dc221625ec97a47",
+  "source": "huggingface.co/mradermacher/marin-8b-instruct-GGUF",
+  "revision": "d2a38b6fa56d35862477bed423a90a1f169f7d60",
+  "bytes": 4920738912,
+  "note": "The chat template in the file always writes a text of about 400 tokens about the model itself before the conversation. This is the same template without that text."
  }
 }

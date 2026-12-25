@@ -113,6 +113,25 @@ def test_intervals_for_models_of_this_kind():
     assert min(hits) >= .88 * runs, hits
 
 
+def test_a_jackknife_over_models_and_wordings():
+    """For a mean of models plus a mean of wordings (on the log scale) the two variances and their degrees of freedom are known; and the interval holds the truth in new worlds."""
+    rng = np.random.default_rng(7)
+    a, b = rng.standard_normal(10), .5 * rng.standard_normal(7)
+    less = lambda x: (x.sum() - x) / (len(x) - 1)
+    low, high = np.log(w.both_ways(np.exp(a.mean() + b.mean()), np.exp(less(a) + b.mean()), np.exp(a.mean() + less(b))))
+    square = np.array([a.var(ddof=1) / 10, b.var(ddof=1) / 7])
+    half = w.student.ppf(.975, square.sum() ** 2 / (square ** 2 / [9, 6]).sum()) * square.sum() ** .5
+    assert (low, high) == pytest.approx((a.mean() + b.mean() - half, a.mean() + b.mean() + half)) and w.both_ways(2., [2., 2.], [2., 2., 2.]) == pytest.approx([2., 2.])
+    one = w.both_ways(np.exp(a.mean()), np.exp(less(a)))
+    assert np.log(one) == pytest.approx([a.mean() - w.student.ppf(.975, 9) * square[0] ** .5, a.mean() + w.student.ppf(.975, 9) * square[0] ** .5])  # one list alone: the plain jackknife
+    held = []
+    for _ in range(2000):
+        a, b = rng.standard_normal(10), .8 * rng.standard_normal(7)
+        low, high = w.both_ways(np.exp(a.mean() + b.mean()), np.exp(less(a) + b.mean()), np.exp(a.mean() + less(b)))
+        held.append(low <= 1 <= high)
+    assert np.mean(held) == pytest.approx(.95, abs=.02)
+
+
 def test_one_occupation_moves_more_than_all_of_them():
     rng = np.random.default_rng(6)
     y, index = world(rng, own=5., m=20, case=2., mix=2.)

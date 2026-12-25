@@ -97,6 +97,19 @@ def ratio(move, a, b):
             "without each": value("without").tolist()}
 
 
+def both_ways(whole, *without):
+    """The interval of a ratio for models AND wordings of this kind: a jackknife over each of the two on the log scale, the two variances added (their interaction counts twice, so the
+    interval is a little too long rather than too short), t distribution with the degrees of freedom of Satterthwaite. without: the ratio without each model, without each wording."""
+    top, mean, square, free = np.log(max(whole, 1e-6)), 0., [], []
+    for less in without:
+        m = len(less)
+        pseudo = m * top - (m - 1) * np.log(np.maximum(less, 1e-6))
+        mean, square, free = mean + pseudo.mean() - top, [*square, pseudo.var(ddof=1) / m], [*free, m - 1]
+    square, free = np.array(square), np.array(free)
+    half = student.ppf(.975, square.sum() ** 2 / max((square ** 2 / free).sum(), 1e-300)) * square.sum() ** .5 if square.sum() > 0 else 0.
+    return np.exp([top + mean - half, top + mean + half]).tolist()
+
+
 def change(rows, jobs, draws=2000, seed=20261227):
     """The typical change for pairs of audits that are given as differences, case by case: rows, one [pair, case] for every comparison."""
     n = len(np.unique(jobs))
