@@ -1,0 +1,63 @@
+# Would a second auditor agree?
+
+An auditor who wants to know whether a language model treats job applicants alike has to ask the model a question. This experiment measures how far the result depends on that question: on its wording, on the form of the answer, and, for comparison, on the model.
+
+**This is the dated plan and the code. They were put online while the models were still answering and before any gap was computed.** Results will be added when the run has ended, about 30 December 2026. GitHub records when every version was uploaded, on the [activity page](https://github.com/davidthemao/second-auditor/activity).
+
+## The experiment
+
+```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false, "wrappingWidth": 400}}}%%
+flowchart TD
+    C["One contest: a vacancy,<br/>an applicant in eight versions<br/>(name and graduation year)<br/>and one rival"]
+    Q["21 questions:<br/>7 wordings, each in<br/>3 answer formats<br/>(pick one of two,<br/>rate from 1 to 10,<br/>yes or no)"]
+    M["Open language models<br/>with 7 to 9 billion<br/>parameters"]
+    C --> A["Every model answers<br/>every question about<br/>the same people"]
+    Q --> A
+    M --> A
+    A --> W["The person with the<br/>higher score wins"]
+    W --> G["One gap for every<br/>model and question:<br/>older minus younger,<br/>women minus men,<br/>Black minus White"]
+    G --> D["How far does the gap move<br/>if only the wording,<br/>only the format or<br/>only the model changes?"]
+```
+
+The eight versions of an applicant differ in nothing but the name, which signals sex and race, and the year of graduation. Any change of a gap beyond the luck of the draw therefore comes from the question or from the model. Three contests are drawn for each of 76 occupations.
+
+The plan fixes the measures, the main comparison, what would count against the main claim, nine predictions with the values at which they fail, and the time at which the run stops.
+
+## Files
+
+| File | What it is |
+| --- | --- |
+| [`PLAN.md`](PLAN.md) | The dated plan: design, pilot, measures, predictions, and every later change with its reason |
+| [`data/crossing_texts.md`](data/crossing_texts.md) | All 21 questions in full, for one contest |
+| [`models.json`](models.json) | The models: file, source, license and SHA-256 |
+| [`src/crossing.py`](src/crossing.py) | Builds the contests, asks the questions and reads the answers |
+| [`src/swap.py`](src/swap.py), [`src/contests.py`](src/contests.py) | From the answers to the results |
+| [`src/larger.py`](src/larger.py), [`results/larger.json`](results/larger.json) | The same measure on published decisions of ten larger models. The plan quotes it, because two predictions come from there. |
+| [`src/bone.py`](src/bone.py), [`src/serve.py`](src/serve.py) | What is taken from the published audits, and the start of the local model server |
+| [`tests/`](tests) | Tests on data with known answers |
+
+## Run it
+
+```bash
+pip install -r requirements.txt
+python -m pytest tests
+```
+
+The tests of the analysis run at once. For the rest, put `results_v1.csv.gz` and `results_v1_secondary.csv.gz` from the folder `output_data` of [matthewbbone/hiring-bias](https://github.com/matthewbbone/hiring-bias) (commit `4ba8a9c`) into `data/bone_2026`. Then
+
+```bash
+python src/crossing.py make
+```
+
+builds the contests. The file must have the checksum in [`data/SHA256SUMS`](data/SHA256SUMS). Asking the models needs [llama.cpp](https://github.com/ggml-org/llama.cpp) b10107 and the model files; set `RESEARCH_LLAMA_DIR` and `RESEARCH_MODEL_DIR` to their folders. `python src/crossing.py all` asks everything. It takes about eleven hours for each model on a laptop.
+
+## Sources
+
+The vacancies, applicants and names come from M. Bone, F. Stephany and R. M. del Rio-Chanona, *Monocultural Biases* (COLM 2026). Their data are not copied here. Six of the seven wordings come from D. Mao, [*The Instrument Is Not the Model*](https://github.com/davidthemao/instrument-not-the-model) (ICLR 2027), the seventh from Bone et al.
+
+## Statements
+
+The author is a founding member of a startup that builds AI recruiting software. None of that company's data, models or internal information was used. AI tools helped to write the plan and the code.
+
+David Mao. MIT License.

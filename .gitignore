@@ -1,0 +1,6 @@
+__pycache__/
+.pytest_cache/
+data/bone_2026/
+data/crossing_cases.jsonl.gz
+models/
+llama/

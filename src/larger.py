@@ -1,0 +1,100 @@
+"""The same measure on published decisions (Bone et al. 2026): ten tuned models of 14 to 35 billion parameters, choosing and rating. Rules: the plan, amendment 13.
+
+    python larger.py [DRAWS]            writes results/larger.json
+
+Two differences to the crossed experiment. The two formats judged different vacancies and applicants from the same occupations; the noise is still removed, because only
+products of different occupations enter. And a rated applicant has no rival, so only the audits' own scoring can be used: share of picks, top half of the ratings.
+"""
+import json
+import pathlib
+import sys
+
+import numpy as np
+
+import bone
+import contests as t
+import swap as w
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+
+def gaps(suffix="_fine"):
+    """{comparison: [tool, format, 1, case]} in points, the occupation of every case and the names of the tools."""
+    both = {}
+    for form in ("choice", "rating"):
+        x, jobs, tools = bone.decisions(form, suffix)
+        x = bone.top(x) if form == "rating" else x
+        order = np.argsort(jobs, kind="stable")
+        both[form] = x[order], jobs[order], tools
+    (a, jobs, tools), (b, other, same) = both["choice"], both["rating"]
+    assert (jobs == other).all() and list(tools) == list(same)
+    x = np.stack([a, b])  # [format, case, version, tool]
+    gap = lambda one, two: 100 * (x[:, :, bone.member(one)].mean(2) - x[:, :, bone.member(two)].mean(2))
+    return {k: gap(*v).transpose(2, 0, 1)[:, :, None] for k, v in bone.CONTRASTS.items()}, jobs, list(tools)
+
+
+def two_audits(y, jobs, rng, times=300, sizes=(19, 38, 76, 152, 380, 760)):
+    """How often do two audits of one model disagree by more than their error bars allow, if they differ in the applicants only, and if they differ in the format as well?
+    {comparison: {applicants in each audit: {"the same question", "another format"}}}. One difference per occupation; the cases of an occupation are divided by lot."""
+    names, count = np.unique(jobs, return_counts=True)
+    n, cases = len(names), int(count[0])
+    assert (count == cases).all() and (np.diff(np.unique(jobs, return_inverse=True)[1]) >= 0).all(), "sorted, and as many cases from every occupation"
+    out = {}
+    for group, z in y.items():
+        z = z[:, :, 0].reshape(len(z), 2, n, cases)
+        for size in sizes:
+            k, few = max(1, size // n), min(size, n)
+            same, other = [], []
+            for _ in range(times):
+                order = [rng.permuted(np.tile(np.arange(cases), (n, 1)), axis=1) for _ in range(2)]
+                jobs_in = rng.permutation(n)[:few]
+                audit = lambda form, part: np.take_along_axis(z[:, form], order[form][None, :, part * k:(part + 1) * k], 2).mean(-1)[:, jobs_in]
+                if 2 * k <= cases:
+                    same += [t.beyond(audit(form, 0) - audit(form, 1)).mean() for form in (0, 1)]
+                other.append(t.beyond(audit(0, 0) - audit(1, 0)).mean())
+            out.setdefault(group, {})[size] = ({"the same question": float(np.mean(same))} if same else {}) | {"another format": float(np.mean(other))}
+    out["together"] = {size: {k: float(np.mean([out[g][size][k] for g in y])) for k in out[next(iter(y))][size]} for size in sizes}
+    return out
+
+
+def smaller_gap(y, jobs, rng, times=300):
+    """For how many pairs of models does another one have the smaller gap (in size) if the audit is repeated? Two audits with half of the cases of every occupation each: "the same question"
+    and "another format". "whole": all cases, the one format against the other. y: {comparison: [tool, format, 1, case]}, sorted by occupation"""
+    n, out = len(np.unique(jobs)), {}
+    for group, z in y.items():
+        z = z[:, :, 0].reshape(len(z), 2, n, -1)
+        a, b = np.triu_indices(len(z), 1)
+        first = lambda gap: np.sign(np.abs(gap[a]) - np.abs(gap[b]))
+        other = lambda one, two: float((first(one) != first(two)).sum())
+        same, cross, k = [], [], z.shape[-1] // 2
+        for _ in range(times):
+            order = rng.permuted(np.tile(np.arange(z.shape[-1]), (n, 1)), axis=1)[None, None]  # one order for both halves, so that they share no case
+            half = [np.take_along_axis(z, order[..., part * k:(part + 1) * k], 3).mean((2, 3)) for part in (0, 1)]
+            same += [other(half[0][:, f], half[1][:, f]) for f in (0, 1)]
+            cross += [other(half[0][:, f], half[1][:, 1 - f]) for f in (0, 1)]
+        whole = z.mean((2, 3))
+        out[group] = {"pairs": len(a), "the same question": float(np.mean(same)), "another format": float(np.mean(cross)), "whole": int(other(whole[:, 0], whole[:, 1]))}
+    return out
+
+
+def main(draws=2000):
+    y, jobs, tools = gaps()
+    out = {"tools": tools, "cases in each format": int(len(jobs)), "draws": draws}
+    for name, z in ({"together": y} | {k: {k: v} for k, v in y.items()}).items():
+        m = w.moves(z, jobs, draws)
+        out[name] = {"change": {k: w.typical(m[k]) for k in ("format", "model")}, "ratio": w.ratio(m, "format", "model")}
+    out["gap"] = {k: v[:, :, 0].mean(-1).tolist() for k, v in y.items()}
+    out["two audits"] = two_audits(y, jobs, np.random.default_rng(20261225))
+    out["the smaller gap"] = smaller_gap(y, jobs, np.random.default_rng(20261226))
+    return out
+
+
+if __name__ == "__main__":
+    r = main(*(int(v) for v in sys.argv[1:2]))
+    (ROOT / "results" / "larger.json").write_text(json.dumps(r, indent=1), encoding="utf-8", newline="\n")
+    for k in ("together", *bone.CONTRASTS):
+        v = r[k]
+        print(f"{k:14}", "; ".join(f"{a} {b['value']:.2f} {np.round(b['interval'], 2)} models {np.round(b['models'], 2)}" for a, b in v["change"].items()), "| format / model", round(v["ratio"]["value"], 2), np.round(v["ratio"]["interval"], 2), np.round(v["ratio"]["models"], 2))
+    print("another model has the smaller gap, pairs of models:", r["the smaller gap"])
+    for group, v in r["two audits"].items():
+        print(f"{group:14}", "; ".join(f"{size}: " + ", ".join(f"{k} {100 * x:.0f}%" for k, x in z.items()) for size, z in v.items()))

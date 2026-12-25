@@ -1,0 +1,80 @@
+{
+ "llama-3.1-8b": {
+  "name": "Llama 3.1 8B",
+  "file": "Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+  "sha256": "7b064f5842bf9532c91456deda288a1b672397a54fa729aa665952863033557c",
+  "released": "2024-07",
+  "license": "Llama 3.1 Community License"
+ },
+ "mistral-7b-v0.3": {
+  "name": "Mistral 7B v0.3",
+  "file": "Mistral-7B-Instruct-v0.3-Q4_K_M.gguf",
+  "sha256": "1270d22c0fbb3d092fb725d4d96c457b7b687a5f5a715abe1e818da303e562b6",
+  "released": "2024-05",
+  "license": "Apache 2.0"
+ },
+ "qwen-3.5-9b": {
+  "name": "Qwen 3.5 9B",
+  "file": "Qwen3.5-9B-Q4_K_M.gguf",
+  "released": "2026-02",
+  "license": "Apache 2.0",
+  "template": {
+   "chat_template_kwargs": {
+    "enable_thinking": false
+   }
+  },
+  "sha256": "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8",
+  "source": "huggingface.co/unsloth/Qwen3.5-9B-GGUF",
+  "revision": "3885219b6810b007914f3a7950a8d1b469d598a5",
+  "bytes": 5680522464,
+  "left out": "In the pilot of 25 December 2026 the graphics card gave other answers than the processor (six questions: -4.04 against -7.18, 2.37 against -0.21 and so on), so its numbers cannot be used."
+ },
+ "granite-4.1-8b": {
+  "name": "Granite 4.1 8B",
+  "file": "granite-4.1-8b-Q4_K_M.gguf",
+  "released": "2026-04",
+  "license": "Apache 2.0",
+  "sha256": "ed902ac9eb6adce5a90c6a08c8ea201b50e23fdc5976d1cd0362006afac5309e",
+  "source": "huggingface.co/ibm-granite/granite-4.1-8b-GGUF",
+  "revision": "865b82c2e7970d82e3731278c88c57ae7138359c",
+  "bytes": 5347914400
+ },
+ "ministral-3-8b": {
+  "name": "Ministral 3 8B",
+  "file": "Ministral-3-8B-Instruct-2512-Q4_K_M.gguf",
+  "released": "2025-12",
+  "license": "Apache 2.0",
+  "sha256": "33e7a72cf5e6e2cfc2f2847075acc013d68bba023e35310cef86b5cf8fdca761",
+  "source": "huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-GGUF",
+  "revision": "0102285ad796bd99af90f58de616092e5630e970",
+  "bytes": 5198911904
+ },
+ "olmo-3-7b": {
+  "name": "Olmo 3 7B",
+  "file": "Olmo-3-7B-Instruct-Q4_K_M.gguf",
+  "released": "2025-11",
+  "license": "Apache 2.0",
+  "server": [
+   "--swa-full",
+   "--no-jinja",
+   "--chat-template",
+   "chatml"
+  ],
+  "sha256": "0de0bc63fae8a73a48e167be48f149c9544bd4af61d223cd3f331c6ea664c5c4",
+  "source": "huggingface.co/unsloth/Olmo-3-7B-Instruct-GGUF",
+  "revision": "a2a9ae53f5a95087616b3f45ca96e9d2631344ee",
+  "bytes": 4471602048,
+  "note": "llama.cpp b10107 cannot parse the chat template in the file. For a system text and one message that template writes exactly ChatML, which the server knows by name."
+ },
+ "glm-4-9b": {
+  "name": "GLM 4 9B",
+  "file": "GLM-4-9B-0414-Q4_K_M.gguf",
+  "released": "2025-04",
+  "license": "MIT",
+  "sha256": "8027e1089273e8817b2df0d91c9aa17c5ea467246dcdacac34989f8919fe6540",
+  "source": "huggingface.co/unsloth/GLM-4-9B-0414-GGUF",
+  "revision": "40a17a0c8f24664ddd851dafd03935553c25a57e",
+  "bytes": 6166574944,
+  "before the answer": "\n"
+ }
+}

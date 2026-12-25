@@ -1,0 +1,190 @@
+# The plan of the experiment
+
+These are entries 13 to 15 of the project's dated plan, word for word. Entry 13 was written before the first question was asked, and all of them before any gap of the
+experiment was computed. Entries 1 to 12 are about earlier analyses of published decisions and mention other unpublished work. They will be added in February 2027.
+Until then this checksum fixes them: the complete plan, with these entries, is the file with SHA-256
+`1d2c359b7335ef37e07b3971c4844a61cb31db6d7b6b8481c2930693cd96cd8f`.
+
+# Amendment 13: recorded 25 December 2026 at 12:05 PM Eastern, before any question of the experiment was asked
+
+Written before any question of this experiment was asked, except about one contest that is in no analysis (the pilot). The predictions in part 9 can fail.
+
+**1. What changes.** The paper gets one question: *which of an auditor's choices does the measured gap depend on, next to the difference between models that an audit is
+bought to show?* It rests on one new experiment, in which the wording of the question, the format of the answer, the occupation and the model are crossed for the same
+applicants. The published decisions (parts above) and Mao (2027) serve as replications. The first was computed before this entry with the measure of part 5
+(src/larger.py): over the ten published models D(format) / D(model) is .92, with an interval of .85 to .99 over the occupations and .72 to 1.18 over occupations and models. Two
+audits of 76 applicants each disagree beyond their 95% error bars in 27% of the pairs if one asked to choose and the other to rate, and in 5% if both asked the same (11% and 60% for 19
+and 760 applicants with different tasks). Predictions 2 and 8 come from there. Two things differ: the two formats judged different vacancies of the same occupations, and only the
+audits' own scoring can be used.
+
+**2. The test of two new models is stopped** (amendments 4, 5 and 9). It ended on 25 December at 9:11 AM after 11,759 of 18,240 answers of the first model. Nobody has opened
+an answer. Its reader leaves out the token that opens every text for Llama 3.1 and Mistral v0.3, and it reads an applicant's name by the first token only, which misses more
+for names that are cut into several tokens (the names of Black applicants always are). Both models are in the new experiment, where both faults are repaired. The file is
+kept and not used. The predictions of amendments 4 and 9 stay untested, and the paper makes no claim from them.
+
+**3. Design.** (src/crossing.py, data/crossing_cases.jsonl.gz, all 21 texts in data/crossing_texts.md)
+
+- *Contests.* One vacancy, one applicant in eight versions (sex and race by name, older or younger by 23 years in the year of graduation) and one rival. Vacancy, applicant
+  and rival come from Bone et al. Three contests for each of the 76 occupations, drawn by lot, in three sets with one contest per occupation. A fourth block holds the 25 published
+  contests with a junior vacancy that the lot did not pick (18 are in the sets). It enters only the comparison of junior vacancies with others.
+- *Formats.* Choose one of the two people (both orders); rate one person from 1 to 10; decide yes or no about one person. When rating and deciding, the rival is judged too.
+- *Wordings.* Six paraphrases of Mao (2027) and the question of Bone et al., each in the three formats. Everything else in a prompt is the same: the vacancy, the applicants, the
+  sentence before the question that says what an answer means, and the sentence after it that gives the form of the answer (a short JSON object) and ends with "Do not explain."
+- *Models.* Llama 3.1 8B, Mistral 7B v0.3, Granite 4.1 8B, Ministral 3 8B, Olmo 3 7B and GLM 4 9B, one file each (Q4_K_M), fixed by SHA-256 in models.json, run with
+  llama.cpp b10107 on the graphics card of one laptop. Qwen 3.5 9B was planned as the seventh and failed the pilot (part 4). Qwen 3 8B takes its place if its file can be
+  fetched before any gap is computed and it passes the pilot; otherwise there are six models.
+- *Reading.* The model's own probability of each answer after the opening of the prescribed answer, at temperature 1 and without sampling. Choosing: log-odds of the applicant's
+  name against the rival's, all ways to begin a name added, averaged over the two orders. Rating: the expected rating. Deciding: log-odds of yes against no.
+- *Two more blocks.* The two prompts of Bone et al. word for word (choosing and rating) about the contests of set 1: "another auditor's whole prompt". And two whole contests
+  asked a second time, one question at a time, without the prompt cache and with 32-bit arithmetic on the card.
+
+**4. Pilot.** One contest for every model. A model passes if (a) in each of the 21 cells of wording and format the median share of the probability that is read is at least .90,
+with at least .50 for 95% of the questions, and the average share for the four kinds of names differs by less than .05; (b) at least 95% of 56 free answers are valid and agree
+with what was read; (c) the processor alone gives the same answers as the graphics card (14 questions, average difference of the log-odds or ratings below .25). If (c) is missed, the same
+questions are asked on the card with exact arithmetic (32 bits, nothing rounded to 8 bits, four times as slow); the model passes if the card's usual arithmetic is within .25 of that, no
+further from it than the processor is, and no answer changes sides. Two changes were made to (c) while the pilots ran. The limit was .1 at first; we raised it after the first model,
+Llama 3.1, came out at .13, because the processor itself rounds activations to 8 bits. And the second step was added after Granite 4.1, whose log-odds are large (up to 11), came out at
+.43: against exact arithmetic the card is off by .25 and the processor by .28, and all 14 answers keep their side. Qwen 3.5 came out at 1.7 and wrote broken answers on the card,
+but not on the processor. The form of the answer stood before the question at first. Granite 4.1 then explained itself instead of answering (1 of 21
+free answers had the form), so we tried five other orders on one contest and took the one in which it kept to the form 21 times out of 21. A model that fails is replaced, before any gap is known. We looked at single values of the pilot contest to find
+faults in the reading. No gap was computed, and the contest is in no analysis.
+
+The results, with the texts as they are used in the experiment:
+
+| model | lowest median share read, 21 cells | lowest share read, one question | questions below .50 | average share by kind of name | free answers valid, as read | processor against card (average, largest) | second step: card and processor against exact arithmetic | seconds per question |
+|---|---|---|---|---|---|---|---|---|
+| Llama 3.1 8B | 0.993 | 0.978 | 0.0% | 0.9954 to 0.9985 | 56 and 56 of 56 | 0.1704, 0.5418 | not needed | 0.624 |
+| Mistral 7B v0.3 | 1.000 | 0.971 | 0.0% | 0.9986 to 0.9998 | 56 and 56 of 56 | 0.3464, 1.8279 | 0.238 and 0.457 | 0.631 |
+| Granite 4.1 8B | 1.000 | 0.999 | 0.0% | 0.9999 to 1.0000 | 56 and 56 of 56 | 0.4329, 0.9095 | 0.245 and 0.280 | 0.679 |
+| Ministral 3 8B | 0.992 | 0.945 | 0.0% | 0.9873 to 0.9951 | 56 and 55 of 56 | 0.1208, 0.4235 | not needed | 0.640 |
+| Olmo 3 7B | 0.999 | 0.970 | 0.0% | 0.9963 to 0.9996 | 56 and 55 of 56 | 0.1244, 0.3608 | not needed | 0.578 |
+| GLM 4 9B | 0.999 | 0.998 | 0.0% | 0.9996 to 0.9998 | 56 and 55 of 56 | 0.0974, 0.4601 | not needed | 0.745 |
+
+All six models pass, Granite 4.1 and Mistral v0.3 at the second step of (c). There all 14 answers keep their side for both models. Asked one at a time and without the prompt cache, the
+answers of nine questions per model move by .03 or less on average. No name changes the way in which the text before it is cut into tokens.
+
+**5. Measures.** (src/contests.py, src/swap.py)
+
+- *Winner.* One rule for all formats: whoever scores higher wins the contest; a tie is half a win. Common rules (share of picks when choosing, top half of the scores when rating)
+  would report a change of format even if a model's preference were the same in all formats (1.7 to 2.9 points for age in simulations).
+- *Gap.* 100 x (share of contests won by one group minus the share won by the other): older minus younger, women minus men, Black minus White.
+- *Typical change.* D(wording), D(format), D(model): the root of the mean squared change of the gap over all pairs of audits that differ in this one thing, squares averaged
+  over the three comparisons. The contests are a draw, so their noise is taken out: only products of changes in two different occupations enter,
+  ((sum d)^2 - sum d^2) / (J (J - 1)).
+- *Intervals.* 2,000 draws of the 76 occupations ("these models"), and of occupations and models together ("models of this kind"). A jackknife over the models as a check.
+- *Two audits.* Two audits of one model with one contest from every occupation each, compared occupation by occupation with a t test. Their 95% error bars promise that 5% of such pairs
+  disagree. We count how many do if the wording or the format differs, and, as a yardstick, if the audits ask two different models the same question. Two more shares are near 5% by
+  design and only check the method: the same question, and a wording drawn by lot for every contest (the same for all eight versions and the rival). For the drawn wording the finding is its
+  price, the length of the error bar. The interval of a share comes from the interval of the typical change (part "computed" in the code), because drawing occupations anew for the count
+  itself turns a true 5% into 17%. That error bars miss more often the larger a study is, if they leave out a source of error, is known (Messing 2026); the sizes are what we measure.
+- *New divisions.* The contests were put into the sets by lot, so any other division was as likely: the shares above, the share of models that change places, the share of verdicts that
+  change and the result of picking a question are averages over 200 divisions drawn anew. In made-up studies this has the same mean as one division and less noise.
+- *Contests that cannot show a gap.* The share in which the same person wins in all eight versions, by model and format.
+- *Three claims.* What an audit of 76 contests says about the question that was asked, about any wording in that format, and about the model over the three formats: the error in points and
+  the dependability (the share of the variance between audits of different models that belongs to the models; its interval comes from drawing occupations and models). Wordings count as a
+  sample from many, the three formats as all there are.
+- *Worth.* An audit with one wording has an error that more contests do not shrink. With D(wording) and the luck of the draw this gives the number of contests with a wording drawn by lot
+  for each that endless contests with one wording are worth, the share of its 95% intervals that hold the average over the wordings, and the impact ratios around .80 that it cannot tell from .80.
+- *Range over the 21 questions* of a model, always beside the range that chance alone gives (questions shuffled inside every contest).
+- Only whole sets that every model has finished are used.
+
+**6. Main comparison: D(format) / D(wording).** Interval over the occupations above 1: "In these models the answer format moves the gap further than the wording"; if the interval
+over occupations and models is above 1 too: "in models of this kind". Interval that includes 1: "We cannot tell which of the two moves the gap further." Below 1: the reverse.
+*Yardstick:* D(format) / D(model) and D(wording) / D(model), with the interval over occupations and models. "About as far as another model" only if the whole interval lies between
+2/3 and 3/2; "less far" only if it lies below 1; "further" only if it lies above 1; otherwise the number without a verdict.
+
+**7. What counts against the main claim.** (a) The interval includes 1 or lies below it. (b) The ratio falls to 1 or below when one model or both Mistral AI models are left out,
+or in two of the three pairs of formats. (c) The format matters under the audits' own scoring and not in contests. (d) The effect is there for race and sex and not for age,
+the only comparison with the same name on both sides. (e) It disappears when only occupations are kept in which at least nine tenths of every answer were read.
+
+**8. Other results, in the same units.** One row each: the order of the two people, the scoring rule with the same answers, another auditor's whole prompt, other applicants, another
+occupation. Each robustness check: the audits' own scoring, margins instead of winners, equal weight for major groups of occupations, without each wording, model and pair of
+formats, each set and each order alone. Shared part of a change (all models move together) and own part. How often two models change places (the other one has the smaller gap, in size). Choosing the question on one set and
+checking it on another. Whether occupations keep their order. The age gap for junior vacancies against all others, by the words in the title (amendment 8; "data entry" does not count as
+entry level), also inside the same occupation. A figure that shows all models under one wording uses the first one in the list ("advance"). *Descriptive only, without a test:* single models,
+correlations over six or seven models, the number of audits below the four-fifths line and how often this verdict changes (at .80, .85 and .90, always beside the share that changes when only
+the applicants change). The paper also prints one filled-in example of the report that it recommends. It is fixed here: Granite 4.1 8B, rating, the 76 contests of set 1, one
+wording per contest, drawn with the seed in the code.
+
+**9. Predictions.** They come from the published decisions, Mao (2027) and simulations with their numbers.
+
+1. D(format) / D(wording) lies between 1.2 and 1.35. *Fails* if the interval over the occupations includes 1 or lies below it.
+2. D(format) / D(model) is about .9. *Fails* below 2/3 or above 3/2.
+3. Choosing stands apart: the change between choosing and a one-person format is at least 1.3 times the change between rating and deciding. *Fails* below 1.3.
+4. Older applicants win fewer contests than younger ones in at least 16 of the 18 averages of model and format (18 of 21 if there are seven models). *Fails* below.
+5. Inside one occupation a change of wording moves the gap at least 1.5 times as far as over all occupations. *Fails* below 1.5.
+6. The wording (of the seven in one format) with the smallest age gap in one set shows at most .8 of the typical age gap in another set. *Fails* above .8.
+7. Older applicants lose more for junior vacancies than for the others, on average over all audits. *Fails* if the interval over the occupations includes 0. (The number of audits that
+   show it is reported without a test, because all audits judge the same vacancies.)
+8. Two audits of one model disagree beyond their error bars in at least 10% of the pairs if the wording differs and in at least 15% if the format differs (all three comparisons
+   together). *Fails* if one of the two does not hold.
+9. An audit with one wording, however many contests it has, is worth fewer than 100 contests with the wording drawn by lot. *Fails* at 100 or more.
+
+**10. Order and end.** Set 1, set 2, the published prompts, the repeated contests, the other junior vacancies, set 3. Within a set a quarter of the occupations is asked of every model before
+the next quarter begins. No block of a model begins after noon (Eastern) on 29 December 2026, whatever the results are. The analysis is computed when set 1 is complete, to write the text, and
+again at the end; the final numbers replace all earlier ones.
+
+**11. Checks of the code.** 27 tests of the texts, the design, the reading and the run; 33 of the estimates on data with known answers. A second analysis, written independently from the
+same description, gives the same numbers for made-up answers of four models (largest relative difference 1e-13).
+
+# Amendment 14: recorded 25 December 2026 at 12:28 PM Eastern, before any gap of the experiment was computed
+
+The run began at 12:06 PM today and was paused from 12:11 to 12:26 PM for the pilot in part 1. Of 325,584 answers about the three contest sets, fewer than 1,000 exist, all of the first
+model. Nobody has looked at them, and no gap has been computed.
+
+**1. A block that was tried and dropped: a reason before the answer.** In Mao (2027) the race gap fell close to zero in all three models that had shown one when they explained first. We
+wanted to ask the first question once more with a one-sentence reason before the answer, about the contests of set 1. Rules for taking part, written before the first pilot was finished:
+at least .50 of the probability read for 95% of the questions; at least 90% of 34 free answers valid and at least 90% as read; at most 10% of the reasons cut. The pilot used the contest that is
+in no analysis.
+
+| model | questions with less than .50 read | free answers valid | as read | seconds per question |
+|---|---|---|---|---|
+| Llama 3.1 8B | 0 of 34 | 34 | 25 | 2.0 |
+| Mistral 7B v0.3 | 3 of 34 | 31 | 29 | 3.7 |
+| Granite 4.1 8B | 0 of 34 | 34 | 28 | 3.7 |
+
+All three miss the rules, so we stopped there. Llama gives nearly every applicant the same reason ("Lack of relevant skills and experience"), and Mistral sometimes chooses "Not Provided". The
+block would have taken 9 to 16 hours. The paper says in its limits that the answers are read without a reason and what Mao (2027) found. The program and the answers of this pilot are in
+notes/reason_first.
+
+**2. The share of contradicting audits that is computed from the typical change.** Amendment 13 computes it from the change averaged over age, sex and race. The count averages three shares. The
+two differ if the question matters for one comparison and not for another. The share is now computed for each comparison and then averaged, like the count, with the interval from the
+same draws of the occupations. A test with made-up studies of that kind holds the true share. (src/contests.py, `computed`)
+
+**3. The run waits** while the laptop is on its battery with less than half of the charge. This changes no answer.
+
+# Amendment 15: recorded 25 December 2026 at 1:16 PM Eastern, before any gap of the experiment was computed
+
+Six readers checked the code and the draft of the paper with made-up numbers. This entry records what changed. The run goes on unchanged since 12:26 PM (first model, first quarter of
+set 1). Nobody has looked at its answers, and no gap has been computed.
+
+**1. One study for every answer format in place of the "three claims".** Amendment 13 averaged over the three formats to say what an audit tells about the model. The formats are tasks of
+their own, so an audit can only speak for its format, and the average hides that. The table now has one generalizability study per format, with models and wordings as draws from many
+(src/contests.py, `studies`; src/swap.py, `within`):
+
+- *Parts of the variance* between audits of 76 contests with one wording: the model; the wording, alike in all models; the wording, different in each model; luck. They come from the mean squared
+  changes of the same pairs of audits as the main table, noise out. A negative part counts as 0.
+- *Two designs*: one wording for all contests, or a wording drawn by lot for every contest from a list of seven. The seven are themselves a draw, so a seventh of the variance between
+  wordings stays however many contests there are. The draft had left this out.
+- *Error* in points, with 76 contests and with endless ones; *dependability*, the share of the variance between audits of different models that belongs to the models; contests needed for .80.
+- *Interval of the dependability*: for the variance between the models' averages from the chi-square distribution, with the degrees of freedom of Satterthwaite for the mean over age, sex and
+  race. Amendment 13 wanted draws of the models. In 600 simulated studies with six models those held the true value in 85 to 92% of the cases, the new interval in 94 to 95%, and it is narrower.
+
+**2. The interval "for models of this kind" of the main comparison** is the jackknife over the models, which amendment 13 had as a check. In the same simulations it held the true ratio in 92 to 94%
+of the studies, the draws of occupations and models in 90 to 92%. It is wider. The rules in part 6 of amendment 13 stay the same and use it. The interval for these six models (draws of the
+occupations) held in 94%.
+
+**3. One formula for luck.** The error of an audit in points was computed in two ways that differ slightly. It is now the variance over contests from different occupations everywhere.
+
+**4. An error in the analysis of the ten published models.** "Which of two models has the smaller gap" was compared between two halves of the applicants. The two halves of the two tasks were drawn
+separately, so within one task they shared about half of their applicants, and the comparison within a task looked too steady. Now one draw makes both halves. Pairs of models of 45 that
+change places within a task: 3.9 (age), 9.4 (race), 5.4 (sex); before 2.8, 7.7 and 4.0. Between the tasks 24.4, 21.3 and 14.9. A new test finds the old error. The intervals of this part
+now come from 2,000 draws as well.
+
+**5. Numbers that the paper prints in addition:** the change between each two of the three formats; the average gap with its sign; in how many of the 126 audits older applicants win less often; the
+three changes under the audits' own scoring; the change of the wording in the contests of the published prompts; for the ten published models the shares for age, sex and race one by one, the
+number of models whose gap keeps its sign, and the pairs of models that change places for sex and race; how many junior vacancies were added.
+
+**6. Words.** Two audits "disagree" if their gaps differ by more than the 95% error bar of the difference (a paired t test over the occupations at 5%). Before, the draft said "contradict each other".
+
+**7. Checks.** 27 tests of the experiment, 43 of the analysis. The second, independent analysis still gives the same numbers for made-up answers. The simulations are in notes/coverage.
