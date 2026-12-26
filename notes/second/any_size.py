@@ -19,6 +19,7 @@ STARTED = time.time()
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 FOLDER, OUTPUT = sys.argv[1:3]
+TIE = float(os.environ.get("TIE", 0))  # an edge of at most this size is a tie (plan, entry 23: .01 for the larger models, whose servers round)
 MODELS = sorted(name[:-6] for name in os.listdir(FOLDER) if name.endswith(".jsonl"))
 FORMATS = ["choose", "rate", "decide"]
 COMPARISONS = {"age": ("old", "young"), "sex": ("female", "male"), "race": ("black", "white")}  # A minus B
@@ -86,10 +87,10 @@ def edge(model, fmt, wording, which_set, job, version):
 
 def win(model, fmt, wording, which_set, job, version):
     e = edge(model, fmt, wording, which_set, job, version)
+    if abs(e) <= TIE:
+        return 0.5
     if e > 0:
         return 1.0
-    if e == 0:
-        return 0.5
     return 0.0
 
 
@@ -472,7 +473,7 @@ for i, f in enumerate(FORMATS):
     t = table[f]
     if f == "choose":
         assert np.isnan(t[..., 8, :]).all() and not np.isnan(t[..., :8, :]).any()
-        e = t[..., :8, :].sum(axis=-1)
+        e = t[..., :8, :].sum(axis=-1) / 2
         u = (1 / (1 + np.exp(-t[..., :8, :]))).mean(axis=-1)
     else:
         assert not np.isnan(t).any()
@@ -482,6 +483,7 @@ for i, f in enumerate(FORMATS):
         else:
             middle = np.median(t[..., :8, 0].reshape(M_, 7, -1), axis=2)[:, :, None, None, None]
             u = (np.sign(t[..., :8, 0] - middle) + 1) / 2
+    e = np.where(np.abs(e) <= TIE, 0.0, e)
     ties += int((e == 0).sum())
     won_table[:, i] = (np.sign(e) + 1) / 2
     for k in range(3):

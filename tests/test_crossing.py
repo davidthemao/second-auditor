@@ -210,6 +210,14 @@ def test_names_that_begin_alike_are_followed(model):
     assert a["value"] == pytest.approx(math.log((.3 + .4 * .9 * .75) / (.2 + .4 * .9 * .25))) and a["covered"] == pytest.approx(.5 + .36)
 
 
+@pytest.mark.parametrize("meyer", [.95, .5, .1])
+def test_a_space_inside_a_name_counts(model, meyer):
+    """Jay Meyer against Jayton Boggs, in set 2: after "Jay", which is certain, the space belongs to the name and is not one that may stand before an answer."""
+    r, v = contest("Jay Meyer", "Jayton Boggs")
+    a = one(model(lambda after, many: {"Jay": 1.} if after == "" else {" Meyer": meyer, "ton": 1 - meyer}), "choose", "advance", r, v, "first")
+    assert a["value"] == pytest.approx(math.log(meyer / (1 - meyer))) and a["covered"] == pytest.approx(1)
+
+
 def test_a_text_that_is_missing_among_the_likeliest_is_looked_for(model):
     r, v = contest("Lakesha Lockett", "Matthew Troyer")
     m = model(lambda after, many: {"M": .9} if many == 200 else {"M": .9, "L": .001, "x": .0001})
@@ -260,6 +268,29 @@ def test_a_draw_that_hides_the_probabilities_changes_nothing(model, cases, capsy
     whole = m.ask(asked)
     m.server.hides, m.server.asked = (2, 5), 0
     assert m.ask(asked) == whole and m.server.asked == len(asked) + 2 and "2 sent again" in capsys.readouterr().out
+
+
+def test_a_draw_that_is_no_text_changes_nothing(model, cases, monkeypatch, capsys):
+    """On 26 December the server refused one round of a model four times, twice over, because the seed always drew the same token, which calls a tool."""
+    r = cases[2]
+    m = model(lambda after, many: {v["name"]: .05 * (i + 1) for i, v in enumerate(r["versions"])} | {r["rival"]["name"]: .01})
+    asked = [((r["case"], v["version"], "first", "choose", "phone"), r, v) for v in r["versions"]]
+    whole, server, waits, sent = m.ask(asked), m.server, [], []
+
+    class Session:
+        def post(self, url, json, timeout):
+            sent.append(json)
+            refused = url.endswith("/completion") and json.get("top_k") != 1
+            found = {"error": {"code": 500, "message": "The model produced output that does not match the expected Content-only format"}} if refused else server(url[url.rindex("/"):], json)
+            reply = c.requests.Response()
+            reply.status_code, reply._content = 500 if refused else 200, __import__("json").dumps(found).encode()
+            return reply
+    monkeypatch.undo()
+    monkeypatch.setitem(c.MODELS, "stub", {})
+    monkeypatch.setattr(c.requests, "Session", Session)
+    monkeypatch.setattr(c.time, "sleep", waits.append)
+    assert c.Model("stub").ask(asked) == whole and not waits and "8 sent again, because the draw was no text" in capsys.readouterr().out
+    assert [x.get("top_k") for x in sent if "n_probs" in x] == [None, 1]
 
 
 def test_free_answers_are_understood():
@@ -355,17 +386,35 @@ def test_the_server_gets_the_whole_model_or_does_not_start(monkeypatch, tmp_path
     monkeypatch.setattr(serve.subprocess, "Popen", lambda args, **k: seen.append((args, k["env"])) or process)
     assert serve.start(model, 9) is process
     args, env = seen[0]
-    assert args[1:] == ["-m", str(tmp_path / "m.gguf"), "-ngl", "99", "-c", "4608", "--host", "127.0.0.1", "--port", "8080", "-t", "8", "--parallel", "9", "--no-webui", "--cache-ram", "0", "--more"]
+    assert args[1:] == ["-m", str(tmp_path / "m.gguf"), "-ngl", "99", "-c", "4608", "--host", "127.0.0.1", "--port", "8080", "-t", "8", "--parallel", "9", "--no-webui", "--cache-ram", "0", "--more", "-dev", "Vulkan0"]
     assert not any(x in env for x in c.EXACT)
     state["answers"] = [False, True]
     serve.start(model, 1, card=False, off=c.EXACT)
     assert seen[1][0][3:7] == ["-ngl", "0", "-c", "512"] and seen[1][0][-2:] == ["-dev", "none"] and all(seen[1][1][x] == "1" for x in c.EXACT)
     state["runs"] = False
+    monkeypatch.setattr(serve, "PATIENCE", 0)
     with pytest.raises(RuntimeError):
         serve.start(model, 9)
     serve.CHECKED.clear()
     with pytest.raises(AssertionError):
         serve.start(model | {"sha256": "0"}, 9)
+
+
+def test_a_server_that_is_blocked_for_a_while_is_started_again(monkeypatch, tmp_path, capsys):
+    """On 26 December Windows let nothing start for some time, because its service for unsigned programs had no answer. A run that gave up would have lost every block in a minute."""
+    (tmp_path / "m.gguf").write_bytes(b"weights")
+    model, tries, waits = {"file": "m.gguf", "sha256": serve.sha256(tmp_path / "m.gguf")}, [], []
+    monkeypatch.setenv("RESEARCH_MODEL_DIR", str(tmp_path))
+    monkeypatch.setattr(serve.time, "sleep", waits.append)
+    monkeypatch.setattr(serve, "answers", lambda: len(tries) == 12 and len(waits) > 20)
+
+    def popen(args, **k):
+        tries.append(1)
+        if len(tries) < 5:
+            raise OSError(4551, "An Application Control policy has blocked this file")
+        return types.SimpleNamespace(poll=lambda n=len(tries): None if n == 12 else 0xC0E90002, kill=lambda: None, wait=lambda timeout: 0)
+    monkeypatch.setattr(serve.subprocess, "Popen", popen)
+    assert serve.start(model, 9).poll() is None and len(tries) == 12 and capsys.readouterr().out.count("the next try is in") == 11 and [x for x in waits if x > 2] == [60, 240, 960] + [2400] * 8
 
 
 def test_nothing_begins_after_the_end(night, monkeypatch):

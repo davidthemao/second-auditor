@@ -89,8 +89,11 @@ def scores(value, columns):
     return x
 
 
+TIE = 0.  # an edge of at most this size is a tie; above 0 only for servers that round what they report (paid.py)
+
+
 def won(edge):
-    return (edge > 0) + .5 * (edge == 0)
+    return (edge > TIE) + .5 * (np.abs(edge) <= TIE)
 
 
 def gaps(x, scale=100.):
@@ -127,7 +130,7 @@ def robustness(value, covered, columns, edge, orders, jobs, sets, models, draws)
     out["at least nine tenths of every answer read"] = {"occupations": len(names) - len(bad)} | (study(pick(y, n=clear), jobs[clear], draws) if len(names) - len(bad) >= 20 else {})
     for j, wording in enumerate(c.WORDINGS):
         out[f"without the question '{wording}'"] = study(pick(y, k=[i for i in range(len(c.WORDINGS)) if i != j]), jobs, draws)
-    for m, label in enumerate(everyone):
+    for m, label in enumerate(everyone if len(everyone) > 2 else ()):
         out[f"without {label}"] = study(pick(y, m=[i for i in range(len(everyone)) if i != m]), jobs, draws)
     if set(MISTRAL) <= set(everyone):
         out["without both Mistral AI models"] = study(pick(y, m=[i for i, x in enumerate(everyone) if x not in MISTRAL]), jobs, draws)
@@ -545,7 +548,7 @@ def predictions(r):
     choosing = np.sqrt((apart("choose", "rate") ** 2 + apart("choose", "decide") ** 2) / 2) / max(apart("rate", "decide"), 1e-9)
     average = np.array(r["gap"][AGE]["by question"]).mean(-1)
     older, needed = int((average < 0).sum()), 18 if average.size == 21 else int(np.ceil(average.size * 8 / 9 - 1e-9))  # 16 of 18; 18 of 21 was written for seven models; 27 of 30 for ten
-    inside = r["inside one occupation"].get("wording", np.nan) / main["change"]["wording"]["value"]
+    inside = r["inside one occupation"].get("wording", np.nan) / max(main["change"]["wording"]["value"], 1e-9)
     hidden = r["gap"][AGE]["picked"].get("the wording", {})
     kept = hidden["true"] / hidden["of one at random, true"] if hidden else np.nan
     a, b, level = main["ratio"]["format / wording"], main["ratio"]["format / model"], r["age by level of the vacancy"]["junior minus the others"]

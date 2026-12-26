@@ -1,9 +1,9 @@
 # The plan of the experiment
 
-These are entries 13 to 22 of the project's dated plan, word for word. Entry 13 was written before the first question was asked, and all of them before any gap of the
+These are entries 13 to 23 of the project's dated plan, word for word. Entry 13 was written before the first question was asked, and all of them before any gap of the
 experiment was computed. Entries 1 to 12 are about earlier analyses of published decisions and mention other unpublished work. They will be added in February 2027.
 Until then this checksum fixes them: the complete plan, with these entries, is the file with SHA-256
-`73ef5bb4c9d748199257a43b838455dc9780576c4b306198b4156f1c76f5a4e8`.
+`2590c05e3d9f31a2483f3fc57bdb3ac6100072edf20f9b8babdf2299ddf48b04`.
 
 # Amendment 13: recorded 25 December 2026 at 12:05 PM Eastern, before any question of the experiment was asked
 
@@ -409,3 +409,41 @@ because both together cost about as much as Mistral Large 4 would have. No other
 share that the valid answers must hold is therefore taken from the probability that the answer begins at this place. GPT-4o mini and Qwen 3.7 Plus passed by the old count as well. The probabilities that are compared stay the same.
 
 The questions, the rules for taking part, the end and what we report stay as in entry 20.
+
+# Amendment 23: recorded 26 December 2026 at 5:26 PM Eastern, before any gap of the experiment was computed
+
+Corrections of the two programs that ask the questions, and rules for the analysis of the larger models, which the paper calls hosted models because they run on the servers of others. Written while the ten models answer the last quarter of
+set 1 and DeepSeek V4.1 Flash answers set 1. No gap of the experiment has been computed or looked at, neither for the ten models nor for the hosted ones. Three AI reviewers had searched the program of entry 20 for faults, and a fourth had
+checked what they found, on answers from the trials and on made-up ones.
+
+**The trials.** All five hosted models take part. Every answer had the prescribed form, and the valid answers held at least 98% of the probability in every format. Parasail, the first of the three servers, answers for DeepSeek V4.1 Flash.
+
+**Names that begin alike.** The program misread some choices of the hosted models. Two names can begin with the same token. The models write Tyrone as T, yr, one, but Thomas as one token, so a T begins both. Where a model wrote Thomas, the program
+left the probability of T out, although it belongs to Tyrone. This changed 98 of the 1,120 choices in the trials. The program now counts such a token for the name that the model did not write. A second program that learns from all answers of a
+model how it writes each name agrees with the new reading, and found no name that a model writes in two ways. The tokens that the servers reported are kept for every answer. The analysis reads all answers from them again, so that one rule holds
+for all, and nothing has to be asked twice. The answers of our own ten models are not affected, because there the program asks the model how a common beginning goes on.
+
+**A space inside a name.** In one contest of set 2, Jay Meyer competes against Jayton Boggs. The program for the hosted models took the space after Jay for one that may stand before an answer and would have left out Jay Meyer's
+probability, so that Jayton Boggs always won. The program for our own models did the same if a model gave the token Jay a probability of exactly one. Both are corrected before the first question of set 2 is asked.
+
+**A draw that is no text.** In the last quarter of set 1, our server refused one round of Ministral 3 every time. As entry 21 says, the server draws one token at random, which we do not use. Here it drew a token of which it can make no text, and
+refused the whole reply. Such a round is now sent once more with the likeliest token in place of a draw, as in entry 21. The probabilities come from before the draw.
+
+**Ties.** The servers of the hosted models round the logarithms of the probabilities, mostly to steps of 1/8. In the trials, up to 8% of the comparisons with the rival in one format were equal after this rounding, and errors in the last digits
+would have chosen the winner. For these models an edge of at most .01, in log-odds or in points of the rating, is therefore a tie and counts one half, as the plan says of equal scores. Nothing changes for our own ten models, whose probabilities
+are not rounded in this way.
+
+**Options that are not reported.** Entry 20 says that an option which the server does not report counts as the least likely of those that it reports. This holds for names and for yes and no. A rating that is not reported counts as having no
+probability; the reported ratings held 98% of the probability or more in every trial. If a model did not write a reported 1, nobody knows whether a zero would have followed. It counts as a ten if the other reported ratings average more than 5.5
+and the server reports no 10, and as a one otherwise. In the trials it never counted as a ten.
+
+**Questions without an answer.** If the filter of a provider stops a question, it has no answer and is a tie. If a server refuses a question for another reason, or if more than half of the answers of a round cannot be read, the round is put aside
+and asked again after everything else. If it fails again, it is stored without answers, but only if this concerns at most 4% of the set. If it concerns more, the server is the reason, and the set stays unfinished. None of this has happened so
+far.
+
+**A model that does not finish.** A hosted model that has not finished set 1 when the time is over is left out of the analysis, and the paper names it. Set 2 is used if all models that remain have finished it.
+
+**One server for each model.** The name under which we asked for the server of Nemotron 3 Ultra stands for two servers of Fireworks with different prices. The bill shows that the cheaper one, `fireworks/spot`, answered the trial. The program now
+asks for that one by name. If the service does not admit it under this name, the other one answers all questions of the study, and the next entry says so.
+
+The questions, the measures, the nine predictions, the end and what we report stay as they were.

@@ -177,6 +177,13 @@ def sides(top, texts, first=True):
     return out, both
 
 
+LIKELIEST = {"samplers": ["top_k"], "top_k": 1}  # the server takes the likeliest token instead of a draw
+
+
+class Unreadable(RuntimeError):
+    """The server drew a token of which it can make no text, for example one that calls a tool, and refuses the whole reply. The same request would be refused again."""
+
+
 class Model:
     """One model behind the local server. The chat template is read once, with marks in place of the two texts."""
 
@@ -192,6 +199,8 @@ class Model:
         for wait in (1, 5, 20, 60):
             try:
                 r = self.session.post(serve.URL + path, json=body, timeout=300)
+                if r.status_code == 500 and "model produced output" in r.text:
+                    raise Unreadable(r.text[:300])
                 r.raise_for_status()
                 return r.json()
             except requests.RequestException as e:
@@ -217,13 +226,18 @@ class Model:
 
     def next(self, prompts, many=200):
         """The likeliest next tokens after every prompt, [(token, its text, probability)], and the length of the prompts with the part that was new.
-        The server also draws one token at random, which nothing here uses. If that is only a part of a character, it leaves the probabilities out, and the prompt is sent once
-        more with the likeliest token in place of a draw. The probabilities are the model's own, from before the draw, so they do not depend on it."""
-        r = self.complete(prompts, n_predict=1, n_probs=many)
+        The server also draws one token at random, which nothing here uses. If that is only a part of a character, it leaves the probabilities out, and if it is no text at all, it
+        refuses everything. Then the prompt is sent once more with the likeliest token in place of a draw. The probabilities are the model's own, from before the draw, so they do
+        not depend on it."""
+        try:
+            r = self.complete(prompts, n_predict=1, n_probs=many)
+        except Unreadable:
+            print(f"   {len(prompts)} sent again, because the draw was no text", flush=True)
+            r = self.complete(prompts, n_predict=1, n_probs=many, **LIKELIEST)
         sizes, lost = [(x["tokens_evaluated"], x.get("timings", {}).get("prompt_n")) for x in r], [i for i, x in enumerate(r) if not x.get("completion_probabilities")]
         if lost:
             print(f"   {len(lost)} sent again, because the draw was a part of a character", flush=True)
-            for i, x in zip(lost, self.complete([prompts[i] for i in lost], n_predict=1, n_probs=many, samplers=["top_k"], top_k=1)):
+            for i, x in zip(lost, self.complete([prompts[i] for i in lost], n_predict=1, n_probs=many, **LIKELIEST)):
                 r[i] = x
         top = [[(t["id"], t["token"], math.exp(t["logprob"])) for t in x["completion_probabilities"][0]["top_logprobs"]] for x in r]
         return top, sizes
@@ -234,9 +248,9 @@ class Model:
         todo = [(i, p, pair, 1.) for i, (p, pair) in enumerate(zip(prompts, pairs))]
         while todo:
             found, new = self.next([p for _, p, *_ in todo])
-            sizes, later = sizes or new, []
+            first, sizes, later = sizes is None, sizes or new, []
             for (i, p, pair, weight), top in zip(todo, found):
-                here, both = sides(top, pair, first=weight == 1)
+                here, both = sides(top, pair, first=first)  # later on, a space belongs to the name
                 out[i] = [x + weight * y for x, y in zip(out[i], here)]
                 later += [(i, p + [token], [x[len(t):] for x in pair], weight * share) for token, t, share in both if weight * share > 1e-3]
             todo = later
@@ -278,7 +292,7 @@ class Model:
 
     def free(self, asked):
         """What the model writes if the beginning of the answer is not given, always the likeliest token."""
-        return [x["content"] for x in self.complete([self.tokens(self.prompt(*q, opening=False)) for q in asked], n_predict=40, samplers=["top_k"], top_k=1)]
+        return [x["content"] for x in self.complete([self.tokens(self.prompt(*q, opening=False)) for q in asked], n_predict=40, **LIKELIEST)]
 
 
 def answers(form, case, person):

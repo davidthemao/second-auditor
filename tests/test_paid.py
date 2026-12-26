@@ -72,8 +72,39 @@ def test_names_that_begin_alike():
     case, person = {"rival": {"name": "Lamar Jefferson"}}, {"name": "Lakisha Washington"}
     r = p.read(answer(piece('{"choice": "'), piece("La", ("La", .9), ("Lam", .05), ("Lak", .03)), piece("kisha", ("kisha", .7), ("mar", .3)), piece(" W")), "choose", case, person)
     assert r["value"] == pytest.approx(math.log((.03 + .9 * .7) / (.05 + .9 * .3))) and r["covered"] == pytest.approx(.98)
-    left = p.read(answer(piece('{"choice": "'), piece("Lam", ("Lam", .5), ("La", .3), ("Lak", .2)), piece("ar")), "choose", case, person)  # it did not write "La", so nobody knows how that would go on
-    assert left["value"] == pytest.approx(math.log(.2 / .5)) and left["covered"] == pytest.approx(.7)
+    left = p.read(answer(piece('{"choice": "'), piece("Lam", ("Lam", .5), ("La", .3), ("Lak", .2)), piece("ar")), "choose", case, person)  # Lamar begins with "Lam", so "La" is Lakisha
+    assert left["value"] == pytest.approx(0) and left["covered"] == pytest.approx(1)
+
+
+@pytest.mark.parametrize("person, rival, sign", [("Tyrone Muhammad", "Thomas Livsey", 1), ("Thomas Livsey", "Tyrone Muhammad", -1)])
+def test_a_beginning_that_two_names_share(person, rival, sign):
+    """Tyrone is cut into T, yr, one, and Thomas is one token. Whichever the model writes, the T is Tyrone's."""
+    asked = "choose", {"rival": {"name": rival}}, {"name": person}
+    wrote_thomas = p.read(answer(piece('{"choice": "'), piece("Thomas", ("Thomas", .7), ("T", .28), ("Ty", .01), (" ", .01)), piece(" Liv")), *asked)
+    wrote_tyrone = p.read(answer(piece('{"choice": "'), piece("T", ("T", .7), ("Thomas", .3)), piece("yr", ("yr", 1.)), piece("one")), *asked)
+    assert wrote_thomas["value"] == pytest.approx(sign * math.log(.29 / .7)) and wrote_thomas["covered"] == pytest.approx(1) and "rare" not in wrote_thomas
+    assert wrote_tyrone["value"] == pytest.approx(sign * math.log(.7 / .3)) and wrote_tyrone["covered"] == pytest.approx(1)
+    spelled = p.read(answer(piece('{"choice": "'), piece("T", ("T", .6), (" T", .06), ("t", .04), ("Thomas", .3)), piece("yr", ("yr", 1.)), piece("one")), *asked)
+    assert spelled["value"] == pytest.approx(sign * math.log(.7 / .3)) and spelled["covered"] == pytest.approx(1)
+    neither = p.read(answer(piece('{"choice": "'), piece("None", ("None", .5), ("T", .3), ("Thomas", .15), ("Ty", .05))), *asked)  # it wrote no name, so nothing says whose the T is
+    assert neither["covered"] == pytest.approx(.2)
+
+
+@pytest.mark.parametrize("person, rival, sign", [("Tyrell Banks", "Tyrone Muhammad", 1), ("Tyrone Muhammad", "Tyrell Banks", -1)])
+def test_two_beginnings_that_two_names_share(person, rival, sign):
+    """Tyrell is cut into Ty, rell and Tyrone into T, yr, one: both first tokens begin both names, and only the next place tells which name was written."""
+    asked = "choose", {"rival": {"name": rival}}, {"name": person}
+    opening = piece('{"choice": "')
+    tyrell = p.read(answer(opening, piece("Ty", ("Ty", .6), ("T", .39)), piece("rell", ("rell", .9), ("rese", .1)), piece(" Banks")), *asked)
+    assert tyrell["value"] == pytest.approx(sign * math.log(.6 * .9 / .39)) and tyrell["covered"] == pytest.approx(.6 * .9 + .39)
+    tyrone = p.read(answer(opening, piece("T", ("T", .7), ("Ty", .3)), piece("yr", ("yr", .8), ("rell", .2)), piece("one")), *asked)
+    assert tyrone["value"] == pytest.approx(sign * math.log(.3 / (.7 * .8))) and tyrone["covered"] == pytest.approx(.7 * .8 + .3)
+
+
+@pytest.mark.parametrize("meyer", [.95, .5, .1])
+def test_a_space_inside_a_name_counts(meyer):
+    r = p.read(answer(piece('{"choice": "'), piece("Jay", ("Jay", 1.)), piece(" Meyer", (" Meyer", meyer), ("ton", 1 - meyer))), "choose", {"rival": {"name": "Jayton Boggs"}}, {"name": "Jay Meyer"})
+    assert r["value"] == pytest.approx(math.log(meyer / (1 - meyer))) and r["covered"] == pytest.approx(1) and "rare" not in r
 
 
 def test_an_option_that_is_not_reported():
@@ -137,6 +168,7 @@ def test_one_contest_from_the_questions_to_the_file(folder, monkeypatch, capsys)
     assert len(asked) == 238  # nothing is asked twice
     with gzip.open(folder / "gpt-4o-mini_seen.jsonl.gz", "rt", encoding="utf-8") as fh:
         kept = {tuple(x["key"]): x for x in map(json.loads, fh)}
+    assert [r["key"] for r in p.again("gpt-4o-mini")] == [r["key"] for r in rows] and all(a["value"] == pytest.approx(b["value"], abs=1e-3) for a, b in zip(p.again("gpt-4o-mini"), rows))
     people = {(x["key"]): x for x in ({"key": (q[1]["set"], *q[0]), "case": q[1], "person": q[2]} for r in rounds for q in r)}
     assert len(kept) == 238 and all(len(x["places"]) <= 4 for x in kept.values())
     for r in rows:  # the reading can be repeated from what was kept
@@ -288,8 +320,45 @@ def test_a_refused_key_or_request_stops_at_once(plan):
         with pytest.raises(kind, match=str(code)) as e:
             p.post({})
         assert len(todo) == 1 and "not-a-key" not in str(e.value)
-    todo[:] = [(403, "Your input was flagged by moderation")]
-    assert p.read(p.post({}), "rate", CASE, PERSON) is None
+
+
+@pytest.mark.parametrize("reply", [(403, "Your input was flagged by moderation"), (403, "x" * 900 + "Input data may contain inappropriate content."), (400, "data_inspection_failed"), (403, '{"error": {"message": "refusal"}}'),
+                                   {"choices": [{"finish_reason": "error", "error": {"code": 403, "message": "content_policy_violation"}, "message": {"content": ""}}]},
+                                   {"choices": [{"finish_reason": "content_filter", "message": {"content": ""}}]}])
+def test_a_question_that_a_filter_stops_has_no_answer(plan, reply):
+    todo, waits = plan
+    todo[:] = [reply]
+    found = p.post({})
+    assert p.read(found, "rate", CASE, PERSON) is None and found["choices"][0]["finish_reason"] == "content_filter" and not todo and not waits
+
+
+def test_a_failure_inside_an_answer_is_not_an_answer(plan):
+    todo, waits = plan
+    broken = {"choices": [{"finish_reason": "error", "error": {"code": 502, "message": "Provider disconnected mid-stream"}, "message": {"content": '{"rat'}}]}
+    nothing, good = {"choices": [{"finish_reason": "stop", "message": {"content": ""}, "logprobs": None}]}, answer(piece("7"))
+    todo[:] = [broken, nothing, broken, {"choices": []}, None, [], {"choices": [None]}, nothing, good]
+    assert p.post({}) == json.loads(json.dumps(good)) and not todo and len(waits) == 8
+    todo[:] = [nothing] * 9
+    assert p.read(p.post({}), "rate", CASE, PERSON) is None and len(todo) == 3  # after six empty answers it is the question
+
+
+def test_a_key_that_worked_before_is_not_given_up(plan, folder, monkeypatch, capsys):
+    todo, waits = plan
+    monkeypatch.setattr(p, "CLOCK", p.Clock())
+    (folder / "gpt-4o-mini_spent.json").write_text(json.dumps({"questions": 5, "dollars": 0.}), encoding="utf-8")
+    todo[:] = [(401, "User not found.")] * 6 + [(403, "<html>Attention Required! | Cloudflare</html>")] * 6 + [(403, "Budget limit exceeded (daily limit)")] * 20 + [answer(piece("7"))]
+    assert "choices" in p.post({}) and not todo and sum(waits) > 3600 and 1 <= capsys.readouterr().out.count("will be asked again") <= 2
+    for code, why in ((403, "You are banned from using this service."), (403, "AI coding agents aren't allowed to be used with this service."), (402, "Insufficient credits")):
+        todo[:] = [(code, why), answer(piece("7"))]
+        with pytest.raises(SystemExit, match=str(code)):
+            p.post({})
+
+
+def test_too_many_questions_at_once_is_no_empty_account(plan, monkeypatch):
+    todo, waits = plan
+    monkeypatch.setattr(p, "route", lambda: (p.ROUTES["HACKCLUB_API_KEY"], "not-a-key-but-a-word"))
+    todo[:] = [(402, '{"error": {"message": "in_flight_budget_exhausted"}}')] * 3 + [answer(piece("7"))]
+    assert "choices" in p.post({}) and sum(waits) < 60
 
 
 def test_a_used_up_allowance_waits_for_the_next_day(plan, monkeypatch, capsys):
@@ -306,12 +375,14 @@ def test_a_used_up_allowance_waits_for_the_next_day(plan, monkeypatch, capsys):
     monkeypatch.setattr(p.time, "sleep", lambda s: now.__setitem__(0, now[0] + datetime.timedelta(seconds=s)))
     monkeypatch.setattr(p, "CLOCK", p.Clock())
     todo[:] = [(429, '{"error": "Daily spending limit of $3 reached."}'), (402, '{"error": "Payment Required"}'), (403, '{"error": {"message": "Key limit exceeded (daily limit)."}}'), answer(piece("7"))]
-    assert "choices" in p.post({}) and now[0] >= datetime.datetime(2026, 12, 29, 0, 2, tzinfo=datetime.timezone.utc)
-    assert capsys.readouterr().out.count("allowance is used up") == 3
-    todo[:] = [(429, "Daily spending limit of $3 reached.")] * 9
+    assert "choices" in p.post({}) and datetime.datetime(2026, 12, 27, 2, 2, tzinfo=datetime.timezone.utc) <= now[0] < datetime.datetime(2026, 12, 27, 2, 5, tzinfo=datetime.timezone.utc)
+    assert capsys.readouterr().out.count("allowance is used up") == 2  # once a day, however often it asks
+    todo[:] = [(429, "Daily spending limit of $3 reached.")] * 22 + [answer(piece("7"))]
+    assert "choices" in p.post({}) and now[0] < datetime.datetime(2026, 12, 28, 0, 5, tzinfo=datetime.timezone.utc)  # 22 hours later the new day has begun
+    todo[:] = [(429, "Daily spending limit of $3 reached.")] * 999
     with pytest.raises(SystemExit, match="over"):
         p.post({})
-    assert abs(now[0].replace(tzinfo=None) - p.END) < datetime.timedelta(minutes=1) and len(todo) == 4  # it does not wait beyond the end
+    assert abs(now[0].replace(tzinfo=None) - p.END) < datetime.timedelta(minutes=1)  # it does not wait beyond the end
 
 
 def test_a_key_whose_owner_is_not_verified_yet_waits(plan, monkeypatch, capsys):
@@ -375,7 +446,7 @@ def test_the_first_server_that_is_admitted_answers_everything(folder, monkeypatc
     monkeypatch.setattr(p, "post", post)
     p.go()
     found = json.loads((folder / "pilot.json").read_text(encoding="utf-8"))
-    assert found["deepseek-v4.1-flash"]["server"] == "coreweave/fp8" and found["deepseek-v4.1-flash"]["tokens reported"] == 5 and "404" in found["qwen-3.7-plus"]["why"]
+    assert found["nemotron-3-ultra"]["server"] == "fireworks" and found["deepseek-v4.1-flash"]["server"] == "coreweave/fp8" and found["deepseek-v4.1-flash"]["tokens reported"] == 5 and "404" in found["qwen-3.7-plus"]["why"]
     servers = lambda word: {x["provider"]["only"][0] for x in asked if word in x["model"]}
     assert servers("deepseek") == {"coreweave/fp8"} and not servers("qwen") and not (folder / "qwen-3.7-plus.jsonl").exists()
     admits |= {"alibaba/us-east-1", "parasail/fp8"}
@@ -384,8 +455,9 @@ def test_the_first_server_that_is_admitted_answers_everything(folder, monkeypatc
 
 
 def test_one_server_that_fails_does_not_stop_the_others(folder, monkeypatch, capsys):
+    pauses = []
     monkeypatch.setattr(p.c, "stay_awake", lambda: None)
-    monkeypatch.setattr(p.time, "sleep", lambda s: None)
+    monkeypatch.setattr(p.time, "sleep", pauses.append)
     real, down = p.c.rounds, []
     monkeypatch.setattr(p.c, "rounds", lambda k: list(real(k))[:8])
     n = sum(len(r) for k in (1, 2) for r in p.c.rounds(k))
@@ -401,14 +473,125 @@ def test_one_server_that_fails_does_not_stop_the_others(folder, monkeypatch, cap
     codes = [p.main("go")]
     while codes[-1] == 3 and len(codes) < 40:
         codes.append(p.main("go"))
-    assert codes[0] == 3 and codes[-1] == 0 and "is put off: no answer, last: 503" in capsys.readouterr().out
+    assert pauses.count(600) >= 1 and codes[0] == 3 and codes[-1] == 0 and "is put off: no answer, last: 503" in capsys.readouterr().out
     assert all(len({tuple(r["key"]) for r in lines(folder / f"{m}.jsonl")}) == n == len(lines(folder / f"{m}.jsonl")) for m in p.MODELS)
+
+
+def contests_of_set_1(n):
+    return list(c.rounds(1))[:28 * n]
+
+
+def test_a_vacancy_that_the_server_always_refuses(folder, monkeypatch, capsys):
+    """The others are asked all the same. When it is refused again later, its questions are stored without values, so that the set becomes whole."""
+    monkeypatch.setattr(p, "FEW", .4)
+    rounds = contests_of_set_1(3)
+    vacancy, good, asked = rounds[28][0][1]["vacancy"], *server(SOME)
+
+    def post(content):
+        if vacancy in content["messages"][1]["content"]:
+            raise p.Refused("400: the request cannot be processed")
+        return good(content)
+    monkeypatch.setattr(p, "post", post)
+    with pytest.raises(RuntimeError, match="238 questions were refused or could not be read and are asked again later"):
+        p.ask("gpt-4o-mini", rounds)
+    assert len(lines(folder / "gpt-4o-mini.jsonl")) == 476 == len(asked)
+    p.ask("gpt-4o-mini", rounds, last=True)
+    rows = lines(folder / "gpt-4o-mini.jsonl")
+    assert len(rows) == 714 and sum(r["value"] is None and "400" in r["refused"] for r in rows) == 238 and len(asked) == 476
+    p.ask("gpt-4o-mini", rounds)
+    assert len(asked) == 476 and [r["value"] is None for r in p.again("gpt-4o-mini")] == [r["value"] is None for r in rows]
+
+
+@pytest.mark.parametrize("reply", [p.Refused("400: this model has moved"), p.Refused("404: no endpoints found"), answer(piece("7")) | {"choices": [{"message": {"content": '{"rating": 7}'}, "logprobs": None}]}])
+def test_a_server_that_fails_leaves_nothing_behind(folder, monkeypatch, reply):
+    """If a server refuses everything, or no longer says how likely its words are, the set is put off, also the second time."""
+    good, asked = server(SOME)
+
+    def post(content):
+        if len(asked) < 300:
+            return good(content)
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+    monkeypatch.setattr(p, "post", post)
+    for last in (False, True, True):
+        with pytest.raises(RuntimeError, match="40|could not be read"):
+            p.ask("gpt-4o-mini", contests_of_set_1(3), last=last)
+        rows = lines(folder / "gpt-4o-mini.jsonl")
+        assert 200 < len(rows) < 310 and sum(r["value"] is None for r in rows) <= 4  # in the round in which it fails, up to half of the answers may be lost
+    monkeypatch.setattr(p, "post", good)
+    p.ask("gpt-4o-mini", contests_of_set_1(3))
+    rows = lines(folder / "gpt-4o-mini.jsonl")
+    assert len(rows) == len({tuple(r["key"]) for r in rows}) == 714
+
+
+def test_an_archive_with_a_part_that_was_cut_off(folder, monkeypatch):
+    monkeypatch.setattr(p, "post", server(SOME)[0])
+    p.ask("gpt-4o-mini", contests_of_set_1(1))
+    path = folder / "gpt-4o-mini_seen.jsonl.gz"
+    whole, before = path.read_bytes(), p.again("gpt-4o-mini")
+    kept = [json.loads(x) for x in p.parts(path)]
+    part = [gzip.compress("".join(json.dumps(x) + "\n" for x in kept[a:b]).encode()) for a, b in ((0, 100), (100, 136), (136, 238))]
+    for share in (.001, .1, .5, .9, .9999):
+        path.write_bytes(part[0] + part[1][:int(len(part[1]) * share)] + part[1] + part[2])
+        assert p.again("gpt-4o-mini") == before
+    path.write_bytes(part[0] + part[2])
+    with pytest.raises(AssertionError, match="36, 'answers cannot be read again'"):
+        p.again("gpt-4o-mini")
+    path.write_bytes(whole)
+
+
+def test_a_second_window_stops(folder, monkeypatch):
+    began = []
+    monkeypatch.setattr(p, "everything", lambda: began.append(1) or (p.go() if len(began) == 1 else None))
+    with pytest.raises(SystemExit, match="already running"):
+        p.go()
+    assert began == [1]
+    p.go()
+    assert began == [1, 1]
+
+
+@pytest.mark.parametrize("damage", ["", "\0" * 40, '{"questions": 7, "do'])
+def test_a_tally_that_was_cut_off_does_not_stop_the_run(folder, damage):
+    (folder / "gpt-4o-mini_spent.json").write_text(damage, encoding="utf-8")
+    assert p.spent() == 0 and not p.works()
+    purse = p.Purse("gpt-4o-mini")
+    purse.pay({"usage": {"prompt_tokens": 10, "completion_tokens": 1, "cost": 1.}})
+    purse.write()
+    assert p.spent() == 1 and p.works() and p.load(folder / "gpt-4o-mini_spent.json", None)["questions"] == 1 and not list(folder.glob("*.new"))
+    with (folder / "gpt-4o-mini_spent.json").open(encoding="utf-8"):  # another program reads it, and Windows does not let the file go
+        p.put(folder / "gpt-4o-mini_spent.json", {"dollars": 2.})
+    assert p.spent() == 2
 
 
 def test_an_unread_answer_is_a_tie():
     row = lambda who, form, value, order="alone": {"key": [1, 7, who, order, form, "match"], "value": value}
     rows = [row("rival", "rate", 6.), row("a", "rate", None), row("b", "rate", 7.), row("rival", "decide", None), row("a", "decide", 2.), row("b", "decide", None), row("a", "choose", None, "first"), row("a", "choose", 1.5, "second")]
     assert [r["value"] for r in p.settle(rows)] == [6., 6., 7., 0., 0., 0., 0., 1.5]
+
+
+def test_what_the_servers_round_away_is_a_tie(folder, monkeypatch, tmp_path):
+    """The threshold holds while the larger models are analyzed and at no other time, also if the analysis fails."""
+    (folder / "pilot.json").write_text(json.dumps({m: {"takes part": m != "gpt-4o-mini"} for m in p.MODELS}), encoding="utf-8")
+    for m in p.MODELS:
+        (folder / f"{m}_spent.json").write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(p, "again", lambda m: [])
+    monkeypatch.setattr(p, "left", lambda m, number: 40 if m == "qwen-3.7-plus" else 0)
+    monkeypatch.setattr(p.c, "ROOT", tmp_path)
+    monkeypatch.setattr(t, "read", lambda *a, **k: ())
+    monkeypatch.setattr(t, "results", lambda labels, draws: {"seen": t.TIE, "models": labels})
+    r = p.results(2)
+    assert r["seen"] == p.ROUNDED == .01 and t.TIE == 0 and r["late"] == ["qwen-3.7-plus"] and r["models"] == ["deepseek-v4.1-flash", "llama-4-maverick", "nemotron-3-ultra"]  # one failed the trial, one is late
+
+    def fails(*a):
+        raise ZeroDivisionError
+    monkeypatch.setattr(t, "results", fails)
+    with pytest.raises(ZeroDivisionError):
+        p.results(2)
+    assert t.TIE == 0
+    monkeypatch.setattr(p, "left", lambda m, number: 0 if m == "qwen-3.7-plus" else 40)
+    with pytest.raises(SystemExit, match="Fewer than two"):
+        p.results(2)
 
 
 def test_the_analysis_accepts_the_answers(folder, monkeypatch):

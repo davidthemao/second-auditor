@@ -85,6 +85,13 @@ def made_up(effect, wording=0., noise=0., models=3, seed=1, place=2.):
     return value, shift
 
 
+def test_a_tie_is_half_a_win(monkeypatch):
+    edge = np.array([-.5, -.005, 0., .005, .5])
+    assert t.TIE == 0 and t.won(edge).tolist() == [0, 0, .5, 1, 1]
+    monkeypatch.setattr(t, "TIE", .01)
+    assert t.won(edge).tolist() == [0, .5, .5, .5, 1]
+
+
 def test_the_gap_is_the_same_in_every_format():
     value, _ = made_up(.5)
     edge, orders = t.edges(value, COLUMNS)

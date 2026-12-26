@@ -1,4 +1,5 @@
-"""Starts llama-server for one model file and waits until it answers. $RESEARCH_LLAMA_DIR and $RESEARCH_MODEL_DIR name the folders of the program and of the model files."""
+"""Starts llama-server for one model file and waits until it answers. $RESEARCH_LLAMA_DIR and $RESEARCH_MODEL_DIR name the folders of the program and of the model files,
+$RESEARCH_DEVICE the graphics card as `llama-server --list-devices` calls it."""
 import hashlib
 import os
 import pathlib
@@ -10,6 +11,7 @@ import requests
 PORT = 8080
 URL = f"http://127.0.0.1:{PORT}"
 CHECKED = set()
+PATIENCE = 12 * 3600  # seconds. Windows asks a service whether a program without a signature may run; now and then the service has no answer, and for some time nothing starts
 
 
 def folder(name, default):
@@ -38,17 +40,28 @@ def start(model, slots, card=True, off=(), wait=900):
     assert path in CHECKED or sha256(path) == model["sha256"], "this is another file"
     CHECKED.add(path)
     assert not answers(), "an old server is still running"
-    layers, place = ("99", []) if card else ("0", ["-dev", "none"])
+    layers, place = ("99", ["-dev", os.environ.get("RESEARCH_DEVICE", "Vulkan0")]) if card else ("0", ["-dev", "none"])  # without a name, a server that cannot find the card uses the processor
     args = [str(folder("RESEARCH_LLAMA_DIR", "llama") / "llama-server.exe"), "-m", str(path), "-ngl", layers, "-c", str(512 * slots), "--host", "127.0.0.1", "--port", str(PORT),
             "-t", "8", "--parallel", str(slots), "--no-webui", "--cache-ram", "0", *model.get("server", []), *place]  # without "--cache-ram 0" the server keeps up to 8 GB of old prompts
-    proc = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=os.environ | {x: "1" for x in off})
-    end = time.time() + wait
-    while time.time() < end and proc.poll() is None:
-        if answers():
-            return proc
-        time.sleep(2)
-    stop(proc)
-    raise RuntimeError(f"the server did not start: {model['file']}")
+    began, pause = time.time(), 60
+    while True:
+        try:
+            proc = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=os.environ | {x: "1" for x in off})
+        except OSError:  # Windows blocks the program itself and not one of its parts
+            proc = None
+        end = time.time() + wait
+        while proc and time.time() < end and proc.poll() is None:
+            if answers():
+                return proc
+            time.sleep(2)
+        hangs = proc and proc.poll() is None
+        if proc:
+            stop(proc)
+        if hangs or time.time() - began >= PATIENCE:
+            raise RuntimeError(f"the server did not start: {model['file']}")
+        print(f"{time.strftime('%a %H:%M:%S')} the server ended at once; the next try is in {pause // 60} minutes", flush=True)
+        time.sleep(pause)
+        pause = min(4 * pause, 2400)  # few tries: Windows does not ask its service again about a file that is tried every few minutes
 
 
 def stop(proc):

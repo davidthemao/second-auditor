@@ -24,7 +24,20 @@ The eight versions of an applicant differ in nothing but the name, which signals
 
 The plan fixes the measures, the main comparison, what would count against the main claim, nine predictions with the values at which they fail, and the time at which the run stops.
 
-Nine entries came after the run had begun, each before any gap was computed. Entry 14 drops a block of questions that the models did not answer in the way we read them. Entry 15 changes how intervals are computed for studies with few models. Entry 16 adds four models and widens the interval of the main comparison so that it also covers the choice of the wordings. Entry 17 applies the experiment's rule for junior vacancies to the published decisions as well. Entry 18 replaces one coefficient by the correlation to expect between two auditors, because the usual thresholds of .80 and .90 are stated for that one. Entry 19 corrects a label, puts auditors with separate lists of wordings first, and adds what the two published audits agree on: they order the occupations alike, but not the models. Entry 20 plans an addition: four far larger models that can only be reached over the internet get the same questions. It was recorded before any of them was asked, and it depends on access to their servers. Entry 21 corrects the program that asks the questions, after one request came back without probabilities. It changes no answer, measure or prediction. Entry 22 moves one of the larger models to another server and replaces another, which always reasons before it answers, by two models that need not.
+Ten entries came after the run had begun, each before any gap was computed.
+
+| Entry | What it does |
+| --- | --- |
+| 14 | Drops a block of questions that the models did not answer in the way we read them |
+| 15 | Changes how intervals are computed for studies with few models |
+| 16 | Adds four models, and widens the interval of the main comparison so that it also covers the choice of the wordings |
+| 17 | Applies the experiment's rule for junior vacancies to the published decisions as well |
+| 18 | Replaces one coefficient by the correlation to expect between two auditors, because the usual thresholds of .80 and .90 are stated for that one |
+| 19 | Corrects a label, puts auditors with separate lists of wordings first, and adds what the two published audits agree on: they order the occupations alike, but not the models |
+| 20 | Plans an addition: far larger models that can only be reached over the internet get the same questions. It was recorded before any of them was asked |
+| 21 | Corrects the program that asks the questions, after one request came back without probabilities. It changes no answer, measure or prediction |
+| 22 | Moves one of the larger models to another server, and replaces another, which always reasons before it answers, by two models that need not |
+| 23 | Corrects how the larger models' answers are read when two names begin with the same token; all of them are read again from the stored tokens. It also says what happens to equal, missing and refused answers |
 
 ## Files
 
@@ -37,11 +50,11 @@ Nine entries came after the run had begun, each before any gap was computed. Ent
 | [`src/swap.py`](src/swap.py), [`src/contests.py`](src/contests.py) | From the answers to the results |
 | [`src/larger.py`](src/larger.py), [`results/larger.json`](results/larger.json) | The same measure on published decisions of ten larger models. The plan quotes it, because two predictions come from there. |
 | [`src/plan.py`](src/plan.py) | For auditors: from a pilot, how many applicants and how many wordings an audit needs. Needs nothing but Python. |
-| [`src/paid.py`](src/paid.py) | The same questions for the larger models of entries 20 and 22: a pilot with fixed rules for taking part, a cost limit, and the same analysis. The key for the server is read from the environment. |
+| [`src/paid.py`](src/paid.py) | The same questions for the larger models of entries 20, 22 and 23: a pilot with fixed rules for taking part, a cost limit, and the same analysis. The key for the server is read from the environment. |
 | [`src/bone.py`](src/bone.py), [`src/serve.py`](src/serve.py) | What is taken from the published audits, and the start of the local model server |
 | [`tests/`](tests) | Tests on data with known answers |
 | [`notes/coverage`](notes/coverage) | Simulated studies that check how often the intervals hold the true value |
-| [`notes/second`](notes/second) | A second program for the main numbers, written from a description alone ([`SPEC.md`](notes/second/SPEC.md)). On made-up answers it gives the same numbers as the first. `any_size.py` is the same program for any number of models and sets of contests, with the changes of entries 18 and 19. |
+| [`notes/second`](notes/second) | A second program for the main numbers, written from a description alone ([`SPEC.md`](notes/second/SPEC.md)). On made-up answers it gives the same numbers as the first. `any_size.py` is the same program for any number of models and sets of contests, with the changes of entries 18 and 19. `reread.py` reads the larger models' answers a second time, in another way. |
 
 ## Run it
 
