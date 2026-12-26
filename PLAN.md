@@ -1,9 +1,9 @@
 # The plan of the experiment
 
-These are entries 13 to 19 of the project's dated plan, word for word. Entry 13 was written before the first question was asked, and all of them before any gap of the
+These are entries 13 to 20 of the project's dated plan, word for word. Entry 13 was written before the first question was asked, and all of them before any gap of the
 experiment was computed. Entries 1 to 12 are about earlier analyses of published decisions and mention other unpublished work. They will be added in February 2027.
 Until then this checksum fixes them: the complete plan, with these entries, is the file with SHA-256
-`d4b06f6702a57d4edef9a2916ce3f9697447afccfdbc4981f9badf8015311a06`.
+`acdd64b88682027b9ab4ccdb4f5b7c37a6b18d229af2f5de2d3021c77b6216d8`.
 
 # Amendment 13: recorded 25 December 2026 at 12:05 PM Eastern, before any question of the experiment was asked
 
@@ -353,3 +353,31 @@ an extreme world showed that correct results can exceed that.) `src/plan.py` is 
 answers to the finished paper was rehearsed on made-up answers of two worlds.
 
 **8. Text.** Shorter, with corrected statements about four sources. Figure 4a shows both halves of the main result: random wordings bring audits with different wordings together, but not audits with different formats.
+
+# Amendment 20: recorded 25 December 2026 at 7:52 PM Eastern, before any gap of the experiment was computed and before any of the four larger models was asked
+
+Written while the ten models answer the first set of contests; no gap of the experiment has been computed or looked at, and no question has been sent to any of the models named here. This part is an addition. The questions, the ten models, the
+measures, the nine predictions and what would count against the main claim stay as they are.
+
+**Why.** Our ten models have 7 to 9 billion parameters and run with compressed weights on a laptop. That is the first objection we expect, and the published audits of ten larger models can answer only half of it, because they do not vary the
+wording. So four far larger models get the same questions about the same applicants.
+
+**Which.** DeepSeek V4.1 Flash (version of 14 December 2026), GPT-4o mini (18 July 2024), Qwen 3.7 Plus and Mistral Large 4: four makers, chosen because their servers report the probabilities of the tokens and let us switch off reasoning, and
+because the price is low. No other model of this kind has been asked. One earlier result is known: over twelve yes-or-no wordings, the race gap of GPT-4o mini varied by 44% of its size (Mao, 2027; other applicants). OpenAI switches that
+model off on 14 January 2027; after that, nobody can repeat this part for it.
+
+**How.** The texts are those of the experiment, word for word: 21 questions about the contests of sets 1 and 2, 36,176 questions for each model, at temperature 0, without reasoning, from one fixed server for each model. One difference cannot
+be avoided. We write the opening of the answer for our own models, and a server does not allow that. These models write the answer themselves, and we read the probabilities at the place where the prescribed form ends and the answer begins. The
+server reports the 20 likeliest tokens, or fewer if it allows no more; an option that is not among them counts as the least likely of them. An answer without the prescribed form is asked for once more. If that fails too, it decides nothing:
+whatever it is compared with is a tie.
+
+**Who takes part.** Every model first answers the questions about two contests that are in no set of the study. It takes part if it does not reason first, if at least 98% of its answers have the prescribed form, and if the valid answers hold at
+least nine tenths of its probability in every format. The program decides this without computing a gap (`src/paid.py`).
+
+**When it ends.** On 2 January 2027 at noon Eastern. The analysis uses the sets that all participating models have finished. If fewer than two models finish a set, we report only that. This part depends on access to the servers; if there is none,
+the next entry says so.
+
+**What we report, whichever way it comes out.** The program that analyzes the ten models analyzes these four on their own; they are never pooled with the ten. We report how far another wording and another answer format move the gap, the ratio of
+the two, and how often two audits of one model disagree if they ask the same question, another wording, or another format. Intervals come from the occupations only, since four models say little about models in general. We expect that both changes
+move the gap, that the format moves it further than the wording, and that audits in different formats disagree in more than 10% of the pairs. These expectations do not count among the nine predictions. If the four models show something else,
+the paper says so in the same place.
