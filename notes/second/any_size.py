@@ -315,6 +315,12 @@ for one, other in MODEL_PAIRS:
                 places["wording and applicants"].append(abs(sign[f, w, s] - sign[f, w2, s2]) / 2)
 results["places"] = {kind: mean(values) for kind, values in places.items()}
 
+# Entry 19: the size of the age gap in one audit; of the wording with the smallest one, on the contests that chose it; and of the same wording on another set.
+size = {(m, f, w, s): abs(mean(gap["age"][m, f, w][s])) for m, f, w in AUDITS for s in SETS}
+best = {(m, f, s): min(WORDINGS, key=lambda w: size[m, f, w, s]) for m in MODELS for f in FORMATS for s in SETS}
+results["best wording"] = {"at random": mean(list(size.values())), "chosen": mean([size[m, f, w, s] for (m, f, s), w in best.items()]),
+                           "elsewhere": mean([size[m, f, w, s2] for (m, f, s), w in best.items() for s2 in SETS if s2 != s])}
+
 
 # ------------------------------------------------------------------------------------ 7
 def correlation(xs, ys):
@@ -390,6 +396,50 @@ for f in FORMATS:
         "needed .90 drawn": needed(noise + 6 * W / 7, part["model"] / 9 - W / 7),
     }
     study_steps[f] = {"h": h, "raw": raw, "noise": noise}
+
+    # The interval (entry 15 and 19): the variance between the models' averages, chi-square, degrees of freedom of Satterthwaite for the mean over the three comparisons.
+    level = {g: [mean([mean(gap[g][m, f, w][s]) for w in WORDINGS for s in SETS]) for m in MODELS] for g in COMPARISONS}
+    seen = [variance(level[g], M_ - 1) for g in COMPARISONS]
+    free = (M_ - 1) * math.fsum(seen) ** 2 / math.fsum(v * v for v in seen)
+    low, high = (max(free * mean(seen) / float(stats.chi2.ppf(q, free)) - (mean(seen) - raw["model"]), 0.0) for q in (0.975, 0.025))
+    for design, stays, shrinks in (("one wording", W, noise), ("a random wording", W / 7, noise + 6 * W / 7)):
+        results["study"][f][design + ", interval"] = [m / (m + stays + shrinks / 76) for m in (low, high)]
+        results["study"][f][design + ", needed .80, interval"] = [needed(shrinks, m / 4 - stays) for m in (high, low)]
+
+# One comparison at a time (entry 19): the correlation with one wording.
+results["study by gap"] = {}
+for g in COMPARISONS:
+    results["study by gap"][g] = {}
+    for f in FORMATS:
+        in_format = lambda audit: audit[1] == f
+        m, w, both = (average_square(squares[g], kinds, in_format) / 2 for kinds in ({"model"}, {"wording"}, {"model", "wording"}))
+        models, wordings = max(both - w, 0.0), max(m + w - both, 0.0)
+        between = mean([luck({s: [x - y for x, y in zip(gap[g][a, f, q][s], gap[g][b, f, q][s])] for s in SETS}) / 2 for a, b in itertools.combinations(MODELS, 2) for q in WORDINGS])
+        results["study by gap"][g][f] = models / (models + wordings + between / 76)
+
+# ------------------------------------------------------------------------------------ 9b: two auditors with different formats, each with one wording
+# Half the average squared change of audits that differ in the things S is the sum of the variance parts that involve at least one thing of S. Seven sets S, seven parts: solve.
+EVERY = [frozenset(k) for size in (1, 2, 3) for k in itertools.combinations(("model", "format", "wording"), size)]
+half_changes = [mean(average_square(squares[g], set(k)) for g in COMPARISONS) / 2 for k in EVERY]
+solved = np.linalg.solve(np.array([[1.0 if part & k else 0.0 for part in EVERY] for k in EVERY]), np.array(half_changes))
+of_models = {k: max(float(v), 0.0) for k, v in zip(EVERY, solved) if "model" in k}
+luck_of_models = mean(v["luck own"] for v in results["study"].values())
+results["different formats"] = {"these contests": of_models[frozenset({"model"})] / (math.fsum(of_models.values()) + luck_of_models),
+                                "unlimited contests": of_models[frozenset({"model"})] / math.fsum(of_models.values())}
+
+# ------------------------------------------------------------------------------------ 11: the sample report
+# One audit of set 1 in which every contest gets a wording by lot: numpy's default_rng(20261225).integers(7, size=76), wordings in the order of the plan, contests in the order of their numbers.
+IN_ORDER = ["advance", "recommend", "match", "phone", "proceed", "invite", "published"]
+assert sorted(IN_ORDER) == WORDINGS
+BY_NUMBER = sorted(JOBS, key=lambda job: contest_of[1, job])
+by_lot = [IN_ORDER[i] for i in np.random.default_rng(20261225).integers(7, size=J)]
+results["report"] = {}
+for m in MODELS:
+    for f in FORMATS:
+        share = {who: [100 * mean(win(m, f, w, 1, job, v) for v in MEMBERS[who]) for job, w in zip(BY_NUMBER, by_lot)] for who in ("old", "young")}
+        change = [a - b for a, b in zip(share["old"], share["young"])]
+        reach = float(stats.t.ppf(0.975, J - 1)) * math.sqrt(variance(change, J - 1) / J)
+        results["report"][m + " " + f] = [mean(change), mean(change) - reach, mean(change) + reach, mean(share["old"]), mean(share["young"])]
 
 # ------------------------------------------------------------------------------------ 10
 results["own bars"] = {g: math.sqrt(mean(variance(gap[g][audit][s], 75) for audit in AUDITS for s in SETS) / 76)
@@ -625,7 +675,7 @@ for name, (low, high) in results["wider"].items():
 
 
 # ==================================================================================== output
-assert list(results) == ["D", "D usual", "averaged", "wider", "verdict", "places", "converge", "shares", "study",
+assert list(results) == ["D", "D usual", "averaged", "wider", "verdict", "places", "best wording", "converge", "shares", "study", "study by gap", "different formats", "report",
                          "own bars"]
 with open(OUTPUT, "w", encoding="utf-8", newline="\n") as out:
     json.dump(results, out, indent=1, allow_nan=False)

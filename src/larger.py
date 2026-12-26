@@ -1,4 +1,4 @@
-"""The same measure on published decisions (Bone et al. 2026): ten tuned models of 14 to 35 billion parameters, choosing and rating. Rules: the plan, amendments 13 and 15 to 18.
+"""The same measure on published decisions (Bone et al. 2026): ten tuned models of 14 to 35 billion parameters, choosing and rating. Rules: the plan, amendments 13 and 15 to 19.
 
     python larger.py [DRAWS]            writes results/larger.json
 
@@ -123,8 +123,59 @@ def converge(y, jobs, rng, times=300, draws=2000):
     return out
 
 
+def levels():
+    """The level of every vacancy by the words in its title (`crossing.level`), in the order of `gaps`: [format, case]."""
+    of = lambda form: np.array([c.level(f"Title: {name}") for name in bone.titles(form)])[np.argsort(bone.decisions(form)[1], kind="stable")]
+    return np.stack([of("choice"), of("rating")])
+
+
+def occupations(y, jobs, keep=None, draws=2000):
+    """Do the two audits agree about the occupations with the larger gap? The unit is the occupation, its gap the average over the models. {comparison: {"between": the correlation over the
+    occupations between the two audits; "interval": occupations drawn again; "reliable": in each audit, the part of the variance between the occupations that is not luck; "ceiling": the root of
+    the product of both, the correlation to expect if the true gaps of the occupations were the same in both audits; "by occupation": both gaps of each occupation, for a figure}}.
+    y: {comparison: [tool, format, 1, case]}; keep: [format, case], the cases that count"""
+    names, at = np.unique(jobs, return_inverse=True)
+    n, out = len(names), {}
+    keep = np.ones((2, len(jobs)), bool) if keep is None else keep
+    for group, z in y.items():
+        rows = [[v[some & (at == j)] for j in range(n)] for v, some in zip(z[:, :, 0].mean(0), keep)]  # by format and occupation
+        assert min(len(v) for row in rows for v in row) > 1, "an occupation with fewer than two cases"
+        gap = np.array([[v.mean() for v in row] for row in rows])
+        reliable = 1 - np.array([np.mean([v.var(ddof=1) / len(v) for v in row]) for row in rows]) / gap.var(1, ddof=1)
+        often = redrawn(n, draws) / n  # [draw, occupation]
+        mean = often @ gap.T
+        spread = lambda a, b: often @ (gap[a] * gap[b]) - mean[:, a] * mean[:, b]
+        out[group] = {"between": float(np.corrcoef(*gap)[0, 1]), "interval": w.limits(spread(0, 1) / np.sqrt(spread(0, 0) * spread(1, 1))), "reliable": reliable.tolist(),
+                      "ceiling": float(np.sqrt(np.maximum(reliable, 0).prod())), "by occupation": gap.T.tolist()}
+    return out
+
+
+def scored(raw, one, two):
+    """The gap of every model between two groups of versions under five scoring rules for ratings: the share in the best half (the rule of the audits), quarter and tenth of the model's own
+    ratings, the averages in standard deviations and their log ratio. raw: [case, version, model], as in the file, which holds (rating - 1) / 10"""
+    gap = lambda x: x[:, one].mean((0, 1)) - x[:, two].mean((0, 1))
+    a, b = raw[:, one].mean((0, 1)), raw[:, two].mean((0, 1))
+    return {f"best {name}": gap(bone.top(raw, share)) for name, share in (("half", .5), ("quarter", .25), ("tenth", .1))} | {
+        "standard deviations": (a - b) / raw.std((0, 1)), "log ratio": np.log((10 * a + 1) / (10 * b + 1))}
+
+
+def other_rules(draws=2000):
+    """Can the scoring rule or post-training explain why the two audits order the models differently? {comparison: {scoring rule of the ratings: correlation of the models' gaps with those of
+    the audit that asks to choose}}, and "base": the correlation under the audits' own scoring for the ten base versions, with the interval from occupations drawn again."""
+    pick, raw = bone.decisions("choice")[0], bone.decisions("rating")[0]
+    out = {}
+    for group, sides in bone.CONTRASTS.items():
+        one, two = map(bone.member, sides)
+        picked = pick[:, one].mean((0, 1)) - pick[:, two].mean((0, 1))
+        out[group] = {k: float(np.corrcoef(picked, v)[0, 1]) for k, v in scored(raw, one, two).items()}
+    y, jobs, tools = gaps("_base")
+    base = converge(y, jobs, np.random.default_rng(20261228), times=1, draws=draws)
+    return out | {"base": {"models": len(tools)} | {g: {k: v[k] for k in ("between", "interval, these models", "pairs")} for g, v in base.items()}}
+
+
 def by_level(draws=2000):
-    """The age gap by the level of the vacancy, in points of the audits' own scoring, under the rule of the crossed experiment (`crossing.level`), with intervals from occupations drawn again."""
+    """The age gap by the level of the vacancy, in points of the audits' own scoring, under the rule of the crossed experiment (`crossing.level`), with intervals from occupations drawn again.
+    "other gaps": the same averages for sex and race."""
     out = {}
     for form in ("choice", "rating"):
         x, jobs, tools = bone.decisions(form)
@@ -137,6 +188,7 @@ def by_level(draws=2000):
         rest = (level == "junior") & ~np.array([bool(re.search(r"\b(?:intern|internship|co-op)\b", name, re.I)) for name in titles])
         out[form] = {"vacancies": {k: int((level == k).sum()) for k in bone.KINDS}, "gap": {k: float(gap[level == k].mean()) for k in bone.KINDS}, "interval": {k: ends(level == k) for k in bone.KINDS},
                      "by model": {k: gap[level == k].mean(0).tolist() for k in bone.KINDS}, "models": tools, "junior without internships": {"vacancies": int(rest.sum()), "value": float(gap[rest].mean()), "interval": ends(rest)}}
+        out[form]["other gaps"] = {g: {k: float(100 * (x[level == k][:, bone.member(one)].mean() - x[level == k][:, bone.member(two)].mean())) for k in bone.KINDS} for g, (one, two) in bone.CONTRASTS.items() if g != "older/younger"}
     return out
 
 
@@ -152,6 +204,10 @@ def main(draws=2000):
     out["the smaller gap"] = smaller_gap(y, jobs, np.random.default_rng(20261226))
     out["converge"] = converge(y, jobs, np.random.default_rng(20261227), draws=draws)
     out["by level"] = by_level(draws)
+    out["other rules"] = other_rules(draws)
+    level, at = levels(), np.unique(jobs, return_inverse=True)[1]
+    out["occupations"] = {"all": occupations(y, jobs, draws=draws), "without junior vacancies": occupations(y, jobs, level != "junior", draws),
+                          "junior vacancies": np.stack([np.bincount(at, level[f] == "junior") for f in (0, 1)], -1).astype(int).tolist(), "names": np.unique(jobs).tolist()}
     return out
 
 
@@ -161,6 +217,8 @@ if __name__ == "__main__":
     for k in ("together", *bone.CONTRASTS):
         v = r[k]
         print(f"{k:14}", "; ".join(f"{a} {b['value']:.2f} {np.round(b['interval'], 2)} models {np.round(b['models'], 2)}" for a, b in v["change"].items()), "| format / model", round(v["ratio"]["value"], 2), np.round(v["ratio"]["interval"], 2), np.round(v["ratio"]["models"], 2))
+    for some in ("all", "without junior vacancies"):
+        print(f"occupations, {some}:", "; ".join(f"{g} {v['between']:.2f} {np.round(v['interval'], 2)}, at most {v['ceiling']:.2f}" for g, v in r["occupations"][some].items()))
     print("another model has the smaller gap, pairs of models:", r["the smaller gap"])
     for group, v in r["converge"].items():
         print(f"{group:14} correlation between the audits {v['between']:.2f} {np.round(v['interval'], 2)}, without one model {min(v['without each']):.2f} to {max(v['without each']):.2f}, within {np.round(v['within'], 2)}; same sign {v['same sign']}, two models {v['same sign, two models']:.1f}; of {v['pairs'][0]} clear pairs {v['pairs'][1]} in opposite order, in two halves {v['pairs, two halves'][1]} of {v['pairs, two halves'][0]}")

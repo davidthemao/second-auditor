@@ -63,10 +63,24 @@ def compare(results, other):
             pairs[f"correlation of two auditors, {f}, {design}, unlimited contests"] = s[design]["unlimited contests"]["correlation"], v[design + ", unlimited"]
         for a, (design, key) in {"needed .80 one": ("one wording", "needed"), "needed .80 drawn": ("a random wording", "needed"), "needed .90 drawn": ("a random wording", "needed for .90")}.items():
             pairs[f"applicants needed, {f}, {design}, {key}"] = s[design][key], v[a]
+        for design in ("one wording", "a random wording"):
+            for i, end in enumerate(("lower", "upper")):
+                pairs[f"correlation of two auditors, {f}, {design}, {end} end"] = s[design]["these contests"]["interval"][i], v[design + ", interval"][i]
+                pairs[f"applicants needed, {f}, {design}, {end} end"] = s[design]["needed, interval"][i], v[design + ", needed .80, interval"][i]
+    for g, name in names.items():
+        for f, v in o["study by gap"][name].items():
+            pairs[f"correlation of two auditors, {f}, {name} alone"] = r["studies by gap"][g][f]["one wording"]["these contests"]["correlation"], v
+    for k, v in o["different formats"].items():
+        pairs[f"correlation of two auditors with different formats, {k}"] = r["auditors with different formats"][k], v
+    for k, v in o["report"].items():
+        for i, name in enumerate(("gap", "lower end", "upper end", "older versions win", "younger versions win")):
+            pairs[f"sample report, {k}, {name}"] = r["an audit with drawn wordings"][k.split()[0]][k.split()[1]][i], v[i]
     for k, v in o["verdict"].items():
         near[f"verdict changes, {k}"] = r["verdicts"]["0.8"]["older/younger"]["disagree"][k], v
     for k, v in o["places"].items():
         near[f"places change, {k}"] = r["gap"]["older/younger"]["places"][k], v
+    for k, name in (("at random", "of one at random, reported"), ("chosen", "reported"), ("elsewhere", "elsewhere")):
+        near[f"size of the age gap, best wording, {k}"] = r["gap"]["older/younger"]["picked"]["the wording"][name], o["best wording"][k]
     worst, bad = 0., []
     for name, (a, b) in pairs.items():
         off = 0. if a is None and b is None else float("inf") if a is None or b is None else abs(a - b) / max(abs(b), 1e-9)

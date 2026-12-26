@@ -1,9 +1,9 @@
 # The plan of the experiment
 
-These are entries 13 to 18 of the project's dated plan, word for word. Entry 13 was written before the first question was asked, and all of them before any gap of the
+These are entries 13 to 19 of the project's dated plan, word for word. Entry 13 was written before the first question was asked, and all of them before any gap of the
 experiment was computed. Entries 1 to 12 are about earlier analyses of published decisions and mention other unpublished work. They will be added in February 2027.
 Until then this checksum fixes them: the complete plan, with these entries, is the file with SHA-256
-`ee8a3ff1540ddee46bd9ac8d562dfea24350db1460bbf681e19609003239bf56`.
+`d4b06f6702a57d4edef9a2916ce3f9697447afccfdbc4981f9badf8015311a06`.
 
 # Amendment 13: recorded 25 December 2026 at 12:05 PM Eastern, before any question of the experiment was asked
 
@@ -314,3 +314,42 @@ made-up answers of ten models it agrees with the main program on all 61 numbers 
 
 **6. Text.** Rewritten after the readers' reports. Every statement about another paper was checked again in its full text. We dropped the words "first" and "no one scale" where a neighbor comes close, and credit Gan et al. and Ahmed Baig et al. for
 random and spread wordings. The figures are a little flatter.
+
+# Amendment 19: recorded 25 December 2026 at 7:13 PM Eastern, before any gap of the experiment was computed
+
+Written while the ten models answer the first set of contests; no gap of the experiment has been computed or looked at. The questions, the models, the measures of parts 1 to 6 of amendment 13, the predictions and what would count
+against the main claim stay as they are. Seven more readers (AI agents) reviewed the draft with made-up numbers, and two of them checked its sources. These changes come from their reports (`notes/review4`).
+
+**1. A label that was wrong.** Amendment 18 calls one number in the text the correlation to expect "if each auditor also picks the answer format", from "any of the 21 questions". The program computes something else: the correlation between
+two auditors whose answer formats *differ* and who each have one wording of their own. (If both drew any of the 21 questions, their formats would agree in a third of the cases, and the number would be larger.) The number stays; its name and
+the sentence are corrected (`contests.other_format`). It now has an interval, a jackknife over the models on Fisher's scale with the t distribution. In 250 simulated studies in each of three worlds (`notes/coverage/cover5.py`) it held the true
+value in 91.6, 90.8 and 92.8% of the cases. The text gives one range for all intervals of our models that treat them as random draws, 91% to 97%.
+
+**2. Random wordings: lists of their own come first.** If both auditors draw from *one* list, audits with random wordings disagree in 5% of the pairs by construction, so this rate shows nothing new. Abstract and text now lead with two
+auditors who each draw from a list of seven of their own (amendment 16; computed), with 76 and with 760 applicants. A new count supports the formula: two auditors who draw from two lists of three wordings that share none
+(`contests.DESIGNS`), next to the formula for lists of three. In a simulation the two differ by a tenth of a point. For audits in different formats the text gives the rate with one shared list, the case that favors agreement.
+
+**3. Table 1.** The number of applicants needed for .80 gets an interval, from the ends of the interval of the correlation, and is rounded up to two digits. The row for .90 is gone. A new row gives the correlation for age, for sex and for race
+alone. The heading says that each auditor has a list of their own.
+
+**4. The published audits: what the text left out.** These numbers come from published decisions and were known when this was written; all of them were found while exploring.
+
+- *What weakens our story.* Next to the correlation of -.06 for age, the text now gives those for sex (.30) and race (.64), and the one for age among the ten base models, before tuning (.41; .10 to .60 with the occupations drawn again).
+  The junior vacancies have the largest gap by age only; by sex and race other levels have it.
+- *The scoring rule.* The audit that asks for ratings counts the best half of them. Under four other rules (the best quarter, the best tenth, averages in standard deviations, the log ratio of the averages) the correlation for age
+  lies between -.14 and .20 (`larger.other_rules`).
+- *The occupations.* Amendment 13, part 8, asks whether occupations keep their order. In the published audits they do. Averaged over the ten models, the age gaps of the 76 occupations correlate at .57 between the two audits (.36 to .73
+  with the occupations drawn again). If the true gaps were the same in both audits, luck alone would allow .57. For sex it is .50 (.22 to .70; .43), for race .18 (-.08 to .41; .34); for age without the junior vacancies .46 (.26 to .62; .42).
+  The program is `larger.occupations`; one of the readers had found this with a program of their own, which gives .57, .50 and .18. It is now the second half of Section 6 and Figure 5c, which showed the gap by level of the vacancy before.
+  The two audits share no vacancy, no list of skills and no applicant, only the distributions they were drawn from. Our own experiment cannot order occupations: with one contest per occupation and auditor, even two audits with the same question should correlate at only about .13. The covariances stay in the results (`pattern`), and the paper draws nothing from them.
+
+**5. Pairs of our models in opposite order,** announced in amendment 18, are now in the text: of the pairs that two auditors both tell apart, how many stand in opposite order if only the applicants differ, if the wording does too, and if the format does.
+
+**6. Smaller changes.** The shares of changed verdicts are also given for age, sex and race alone. The best of seven wordings is judged on one scale, by the size of the gap it shows on the applicants used to choose it and on others. Intervals of the
+rates at which audits disagree are computed from the formula and centred on the counted rate; the caption of Figure 4 gives the largest difference between count and formula, and the program stops if it exceeds six points. (It was 2.5 points; a rehearsal with made-up answers of
+an extreme world showed that correct results can exceed that.) `src/plan.py` is new: it tells an auditor, from a small pilot, how many applicants and wordings an audit needs.
+
+**7. Checks.** The second program (`notes/second/any_size.py`) computes the new numbers its own way; on made-up answers of ten models it agrees with the main program on all 246 numbers (largest relative difference 8e-14). The whole path from the
+answers to the finished paper was rehearsed on made-up answers of two worlds.
+
+**8. Text.** Shorter, with corrected statements about four sources. Figure 4a shows both halves of the main result: random wordings bring audits with different wordings together, but not audits with different formats.

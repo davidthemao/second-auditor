@@ -234,7 +234,8 @@ def expected(change, luck, contests=76, measured=76):
 
 
 DESIGNS = ("the same question", "another wording", "another format", "another wording and format", "a new wording for every contest", "and the formats in turn", "another model",
-           "a new wording for every contest, another format")
+           "a new wording for every contest, another format", "a new wording for every contest, from two lists of three")
+SHORT = 3  # two auditors with lists of so many wordings that share none: all that seven wordings allow
 
 
 def computed(moves, lucks, contests=76):
@@ -277,7 +278,8 @@ def two_audits(y, jobs, sets, rng, times=2, contests=None):
     models that ask the same question. "the same question" and "a new wording for every contest" are near 5% by design: they check the method. "distance": the typical difference in points;
     "bar": the typical standard error of such a difference, as the audits see it. In a contest all versions of the applicant and the rival get the same question.
     "another format" keeps the wording, so it also holds the part of a wording's effect that does not carry over to the other format. With wordings drawn from one list on both
-    sides, "a new wording for every contest, another format", that part is averaged out.
+    sides, "a new wording for every contest, another format", that part is averaged out. The last design counts what the paper computes for longer lists: two auditors with a list of
+    their own.
     contests: audits of fewer occupations, drawn at random. y: [model, format, wording, contest]. One division into sets; `results` averages over many."""
     each = by_set(y, jobs, sets)
     if len(each) < 2:
@@ -296,6 +298,10 @@ def two_audits(y, jobs, sets, rng, times=2, contests=None):
             out[DESIGNS[4] if f == g else DESIGNS[7]].append(np.stack([drawn(a, f) - drawn(b, g) for _ in range(times)], 1))
         if models > 1:
             out[DESIGNS[6]].append((a[:, None] - b[None])[~np.eye(models, dtype=bool)].reshape(models, -1, n))
+        for f in range(formats if wordings >= 2 * SHORT else 0):
+            lists = [rng.permutation(wordings)[:2 * SHORT].reshape(2, SHORT) for _ in range(times)]
+            ours = lambda x, few: x[:, f, few[rng.integers(SHORT, size=n)], at]
+            out[DESIGNS[8]].append(np.stack([ours(a, one) - ours(b, two) for one, two in lists], 1))
         turns = lambda: rng.permutation(at % formats)
         out[DESIGNS[5]].append(np.stack([drawn(a, turns()) - drawn(b, turns()) for _ in range(times)], 1))
     out = {k: np.concatenate(v, 1) for k, v in out.items() if v and v[0].size}
@@ -345,9 +351,9 @@ def studies(y, jobs, contests=76):
     """One generalizability study for every answer format. The formats are a fixed facet, tasks of their own, so nothing is averaged over them; models and wordings are draws from
     many. An audit speaks for its format, whatever the wording. Two designs: one wording for all contests, or a wording drawn for every contest from a list as long as ours.
     "variance": of the gap between audits with one wording, in points squared; "luck" includes the part that differs between the models. "error": the typical distance in points to the
-    gap over all wordings of this kind, for a statement about one model. "correlation": between two auditors of the same models with contests and wordings of their own, for a statement
-    about the order of the models (the generalizability coefficient; what is alike in all models does not lower it). "needed": contests for a correlation of .80 (None: no number is
-    enough), and for .90.
+    gap over all wordings of this kind, for a statement about one model. "correlation": between two auditors of the same models with contests and wordings (or lists of wordings) of their own, for
+    a statement about the order of the models (the generalizability coefficient; what is alike in all models does not lower it). "needed": contests for a correlation of .80 (None: no
+    number is enough), and for .90, each also at the two ends of the interval.
     The interval is for models of this kind and these wordings. It is the chi-square interval for the variance between the models' averages, with the degrees of freedom of Satterthwaite for the mean over
     the comparisons; with six models it holds the true value in 94 to 95% of simulated studies, a bootstrap of the models in 84 to 92%. y: {comparison: [model, format, wording, contest]}"""
     models, _, listed, _ = next(iter(y.values())).shape
@@ -366,18 +372,33 @@ def studies(y, jobs, contests=76):
                 wrong = max(stays + shrinks / n, 1e-12)
                 study[design][name] = {"error": (still + divided / n) ** .5, "correlation": v["m"] / (v["m"] + wrong), "interval": (ends / (ends + wrong)).tolist()}
             for name, odds in (("needed", 4), ("needed for .90", 9)):
-                room = v["m"] / odds - stays
-                study[design][name] = shrinks / room if room > 0 else None
+                study[design][name], *study[design][f"{name}, interval"] = (shrinks / (m / odds - stays) if m / odds > stays else None for m in (v["m"], ends[1], ends[0]))
         out[c.FORMATS[f]] = study
     return out
 
 
-def any_question(parts, luck):
-    """The correlation to expect between two auditors of the same models who each choose any wording in any format: with the luck of such an audit (the part that differs between the
-    models) and without. parts: `swap.components`, in points squared"""
+def other_format(parts, luck):
+    """The correlation to expect between two auditors of the same models whose answer formats differ, each with contests and one wording of their own: what the models have under every
+    question, as a share of the whole variance between them in such an audit, with luck (the part that differs between the models) and without. parts: `swap.components`, in points squared"""
     own = {k: max(parts[k], 0.) for k in w.PARTS if "m" in k}
     every = sum(own.values())
     return {"these contests": float(own["m"] / max(every + luck, 1e-12)), "unlimited contests": float(own["m"] / max(every, 1e-12))}
+
+
+def other_format_interval(y, jobs, contests=76):
+    """The interval of the first of the two for models of this kind: a jackknife over the models on Fisher's scale, t distribution with one degree of freedom less than models. Here no part
+    of the variance is cut at zero. y: {comparison: [model, format, wording, contest]}"""
+    models = len(next(iter(y.values())))
+    if models < 4:
+        return None
+
+    def fisher(z):
+        parts = w.components(z, jobs)
+        whole = sum(parts[k] for k in w.PARTS if "m" in k) + np.mean([w.luck(v, jobs, compared=True) for v in z.values()]) / contests
+        return np.arctanh(np.clip(parts["m"] / max(whole, 1e-12), -.999, .999))
+    pseudo = models * fisher(y) - (models - 1) * np.array([fisher({g: np.delete(z, i, 0) for g, z in y.items()}) for i in range(models)])
+    half = stats.t.ppf(.975, models - 1) * pseudo.std(ddof=1) / models ** .5
+    return np.tanh([pseudo.mean() - half, pseudo.mean() + half]).tolist()
 
 
 def places(y, sets):
@@ -409,23 +430,24 @@ def tried(here, there, k):
 
 def picked(y, sets):
     """A party tries questions on one contest set and reports the one with the smallest gap. What does it report, and what does the same question show on another set?
-    y: [model, format, wording, contest]. "true": the gap on the other set in the direction of the model's average gap, so that noise averages out."""
+    y: [model, format, wording, contest]. "true": the gap on the other set in the direction of the model's average gap, so that noise averages out. "elsewhere": its size on the other set, as an audit would report it."""
     each, out = sorted(set(sets)), {}
     if len(each) < 2:
         return out
     level = np.stack([y[..., sets == k].mean(-1) for k in each])  # [set, model, format, wording]
     for name, axes in (("the wording", (3,)), ("the format", (2,)), ("the question", (2, 3))):
-        seen, true, any_seen, any_true, tries = [], [], [], [], {}
+        seen, true, away, any_seen, any_true, tries = [], [], [], [], [], {}
         for a, b in itertools.permutations(range(len(each)), 2):
             sign = np.sign(level[a].mean((1, 2)))[:, None, None]
             here, there = np.moveaxis(level[a], [x - 1 for x in axes], range(-len(axes), 0)), np.moveaxis(level[b] * sign, [x - 1 for x in axes], range(-len(axes), 0))
             here, there = (z.reshape(*z.shape[:z.ndim - len(axes)], -1) for z in (here, there))
             best = np.abs(here).argmin(-1)[..., None]
             seen.append(np.abs(np.take_along_axis(here, best, -1)).mean()); true.append(np.take_along_axis(there, best, -1).mean())
+            away.append(np.abs(np.take_along_axis(there, best, -1)).mean())
             any_seen.append(np.abs(here).mean()); any_true.append(there.mean())
             for k in (k for k in (1, 2, 3, 5, 7, 10, 14, 21) if k <= here.shape[-1]):
                 tries.setdefault(k, []).append(tried(here, there, k))
-        out[name] = {"reported": float(np.mean(seen)), "true": float(np.mean(true)), "of one at random, reported": float(np.mean(any_seen)), "of one at random, true": float(np.mean(any_true)),
+        out[name] = {"reported": float(np.mean(seen)), "true": float(np.mean(true)), "elsewhere": float(np.mean(away)), "of one at random, reported": float(np.mean(any_seen)), "of one at random, true": float(np.mean(any_true)),
                      "tries": {k: dict(zip(("reported", "true"), np.mean(v, 0).tolist())) for k, v in tries.items()}}
     return out
 
@@ -559,8 +581,8 @@ def results(value, covered, columns, contests, models, draws=2000, junior=None, 
            "first place": {m: float(100 * (1 / (1 + np.exp(-orders[0, i])) + 1 - 1 / (1 + np.exp(-orders[1, i]))).mean() / 2) for i, m in enumerate(models)},
            "main": study(y, jobs, draws), "rules": robustness(value, covered, columns, edge, orders, jobs, sets, models, draws),
            "inside one occupation": w.inside(y, jobs) if len(set(sets)) > 1 else {}, "nearby": nearby(y, jobs, sets) | smaller_swaps(edge, orders, value, columns, jobs, draws), "pattern": pattern(edge, jobs, sets), "parts": parts, "shared by the models": {"format": shared("f", "fw"), "wording": shared("w", "fw")},
-           "studies": studies(y, jobs), "verdicts": {str(line): verdicts(x, again, line) for line in (.8, .85, .9)}, "gap": {}}
-    out["the format as a random facet"] = any_question(parts, np.mean([v["variance"]["luck, different in each model"] for v in out["studies"].values()]))
+           "studies": studies(y, jobs), "studies by gap": {g: studies({g: z}, jobs) for g, z in y.items()}, "verdicts": {str(line): verdicts(x, again, line) for line in (.8, .85, .9)}, "gap": {}}
+    out["auditors with different formats"] = other_format(parts, np.mean([v["variance"]["luck, different in each model"] for v in out["studies"].values()])) | {"interval": other_format_interval(y, jobs)}
     out["worth"] = {"one wording": worth(out["main"]["change"]["wording"], out["nearby"]["other applicants"])}
     for k, v in out["main"]["ratio"].items():
         v["wider"] = w.both_ways(v["value"], v["without each"], [out["rules"][f"without the question '{q}'"]["ratio"][k]["value"] for q in c.WORDINGS])
@@ -573,6 +595,7 @@ def results(value, covered, columns, contests, models, draws=2000, junior=None, 
     out["computed shares"] = {k: {n: computed(pick(each, k), lucks, n) for n in sizes} for k in KINDS}
     out["computed shares"] |= {name: {n: drawn_shares(change, pick(each, "wording"), lucks, n) for n in sizes}
                                for name, change in (("drawn wordings, another format", pick(evenly, "format")), ("drawn wordings, another list", own_lists(pick(each, "wording"))))}
+    out["computed shares"]["drawn wordings, two lists of three"] = {n: drawn_shares(own_lists(pick(each, "wording"), SHORT), pick(each, "wording"), lucks, n, SHORT) for n in (19, 38, 76)}
     for group, z in y.items():
         m = each[group]
         out["gap"][group] = {"won": [(100 * x[..., bone.member(k)].mean((-2, -1))).tolist() for k in bone.CONTRASTS[group]], "by question": z.mean(-1).tolist(), "average": float(z.mean()), "change": {k: w.typical(m[k]) for k in KINDS},

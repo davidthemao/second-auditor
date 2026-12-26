@@ -62,3 +62,23 @@ The study of every format now describes the *correlation between two auditors* o
 - N = the noise of one contest that differs between the models: for every pair of models under the same question, half the luck of the difference of their two gaps; the average over the pairs, the wordings and the three comparisons.
 - Expected correlation with n contests: model / (model + error), with error = W + N/n for one wording and W/7 + (N + 6W/7)/n for wordings drawn from a list of seven. With unlimited contests the parts divided by n vanish.
 - The output has these correlations for 76 and for unlimited contests, the contests needed for a correlation of .80 and .90, and both kinds of luck (all of it, and the part that differs between the models), divided by 76.
+
+Two numbers were added on the same day:
+
+- `"different formats"`: the correlation between two auditors whose answer formats differ, each with one wording of their own (until entry 19 this said, wrongly, "who each pick any of the 21 questions"). The variance parts of the gap for models, formats, wordings and their combinations follow from the average squared changes of audits that differ in
+  exactly these things (half the average squared change for the things S is the sum of all parts that involve at least one thing of S; negative parts count as 0). Correlation = the models' part / (all parts that involve the models + the
+  luck that differs between the models, averaged over the three formats, for 76 contests).
+- `"report"`: the sample report. For every model and format an audit of set 1 in which contest i, in the order of the contest numbers, gets wording number `default_rng(20261225).integers(7, size=76)[i]` of the list in the plan: the age gap in points,
+  its 95% interval (t, 75 degrees of freedom), and the shares of contests that the older and the younger versions win.
+
+## Entry 19 of the plan: the best of the wordings
+
+`"best wording"`: for age only. The size of a gap is its absolute value in one audit of one set. "at random": the average size over all audits of one set. For every model, format and set take the wording with the smallest size. "chosen":
+the average size of the wordings chosen in this way, on the set that chose them. "elsewhere": the average size of the same wordings on the other sets.
+
+## Entry 19 of the plan: intervals of Table 1, and one gap at a time
+
+- `"study"`, per format, for "one wording" and "a random wording": the interval of the correlation and of the applicants needed for .80. Let s_g^2 be the variance (divisor models - 1) over the models of the average gap in this format, over all
+  wordings and sets, for comparison g; s^2 their mean; df = (models - 1) (sum of the s_g^2)^2 / sum of the s_g^4. The variance of the model lies between df s^2 / chi2(.975, df) - d and df s^2 / chi2(.025, df) - d with d = s^2 - (the estimate
+  of item 9 before it is cut at 0); negative ends count as 0. Put both ends into the formulas of item 9 in place of the estimate.
+- `"study by gap"`: {"age", "sex", "race"}: {format: the correlation with one wording and 76 contests, from this comparison alone}.

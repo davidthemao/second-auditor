@@ -1,0 +1,10 @@
+{
+ "kind": "formats",
+ "holds": 0.908,
+ "studies": 250,
+ "truth": 0.088,
+ "mean estimate": 0.096,
+ "sd": 0.1,
+ "mean length": 0.487,
+ "seconds": 320
+}

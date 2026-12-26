@@ -84,3 +84,42 @@ def test_the_two_halves_share_no_applicant():
     r = big.smaller_gap({k: 20 * rng.standard_normal((14, 2, 1, 760)) for k in "abcd"}, JOBS, rng, times=20)
     for kind in ("the same question", "another format"):
         assert np.mean([v[kind] / v["pairs"] for v in r.values()]) == pytest.approx(.5, abs=.06)
+
+
+def test_whether_two_audits_agree_about_the_occupations():
+    rng = np.random.default_rng(9)
+    at, luck = np.repeat(np.arange(76), 10), lambda: 12 * rng.standard_normal((1, 2, 1, 760)) + 5 * rng.standard_normal((10, 2, 1, 760))  # the luck of the applicants, mostly the same for all models
+    true, seen, most, other = 4 / (4 ** 2 + (12 ** 2 + 5 ** 2 / 10) / 10) ** .5, [], [], []
+    for _ in range(60):
+        place = 4 * rng.standard_normal((2, 76))
+        r = big.occupations({"alike": place[0][None, None, None, at] + luck() + 9 * rng.standard_normal((10, 2, 1, 1)), "apart": place[:, at][None, :, None] + luck()}, JOBS, draws=50)
+        seen.append(r["alike"]["between"]); most.append(r["alike"]["ceiling"]); other.append(r["apart"]["between"])
+    assert np.mean(seen) == pytest.approx(true ** 2, abs=.03) and np.mean(most) == pytest.approx(true ** 2, abs=.03) and np.mean(other) == pytest.approx(0, abs=.04)
+    low, high = r["alike"]["interval"]
+    assert low < r["alike"]["between"] < high and np.array(r["alike"]["by occupation"]).shape == (76, 2)
+
+
+def test_occupations_with_some_vacancies_left_out():
+    rng = np.random.default_rng(10)
+    x = rng.standard_normal((4, 2, 1, 760))
+    keep = np.tile(np.arange(760) % 10 < 7, (2, 1))
+    a = big.occupations({"a": x}, JOBS, keep, 20)["a"]
+    b = big.occupations({"a": x[..., keep[0]]}, JOBS[keep[0]], None, 20)["a"]
+    assert a == b
+    with pytest.raises(AssertionError):
+        big.occupations({"a": x}, JOBS, keep & (np.arange(760) > 8), 20)
+
+
+def test_five_scoring_rules_for_ratings():
+    """Two models with the same ratings, one of them with every step half as large: the shares and standard deviations agree, the log ratio does not. A group that is always rated higher leads under
+    every rule."""
+    rng = np.random.default_rng(8)
+    r = rng.integers(1, 8, size=(400, 8, 1)).astype(float)
+    r[:, 4:] += 2
+    raw = np.concatenate([(r - 1) / 10, (r - 1) / 20], 2)
+    gap = big.scored(raw, [4, 5, 6, 7], [0, 1, 2, 3])
+    assert list(gap) == ["best half", "best quarter", "best tenth", "standard deviations", "log ratio"] and all((v > 0).all() for v in gap.values())
+    assert all(gap[k][0] == pytest.approx(gap[k][1]) for k in list(gap)[:4]) and gap["log ratio"][0] > 1.2 * gap["log ratio"][1]
+    a, b = r[:, 4:].mean(), r[:, :4].mean()
+    assert gap["log ratio"][0] == pytest.approx(np.log(a / b)) and gap["standard deviations"][0] == pytest.approx((a - b) / r.std())
+    assert all((v < 0).all() for v in big.scored(raw, [0, 1, 2, 3], [4, 5, 6, 7]).values())

@@ -1,0 +1,10 @@
+{
+ "kind": "usual",
+ "holds": 0.916,
+ "studies": 250,
+ "truth": 0.357,
+ "mean estimate": 0.341,
+ "sd": 0.122,
+ "mean length": 0.51,
+ "seconds": 342
+}

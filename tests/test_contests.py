@@ -116,11 +116,11 @@ def test_impact_ratio_and_verdicts():
 
 def test_error_bars_hold_for_the_question_that_was_asked_only():
     rng = np.random.default_rng(8)
-    base = rng.normal(0, 20, (30, 3, 7, 152))  # 30 models; one contest has a standard deviation of 20 points
-    r = t.two_audits(base, JOBS, SETS, rng, times=20)
+    base = rng.normal(0, 20, (120, 3, 7, 152))  # 120 models; one contest has a standard deviation of 20 points
+    r = t.two_audits(base, JOBS, SETS, rng, times=10)
     assert all(abs(v["beyond"] - .05) < .028 and v["distance"] == pytest.approx(20 * (2 / 76) ** .5, rel=.09) for v in r.values()) and tuple(r) == t.DESIGNS  # three standard errors
-    moved = base + 3 * rng.standard_normal((30, 3, 7, 1))  # another wording: 3 x root 2 points; the luck of the draw: 20 x root (2 / 76)
-    r = t.two_audits(moved, JOBS, SETS, rng, times=20)
+    moved = base + 3 * rng.standard_normal((120, 3, 7, 1))  # another wording: 3 x root 2 points; the luck of the draw: 20 x root (2 / 76)
+    r = t.two_audits(moved, JOBS, SETS, rng, times=10)
     theory = t.expected(3 * 2 ** .5, 20 * (2 / 76) ** .5)
     assert .2 < theory < .3 and all(r[k]["beyond"] == pytest.approx(theory, abs=.03) for k in (*t.DESIGNS[1:4], "another model"))
     assert all(abs(r[k]["beyond"] - .05) < .015 for k in (t.DESIGNS[0], *t.DESIGNS[4:6])) and np.mean(r[t.DESIGNS[1]]["by model"]) == pytest.approx(r[t.DESIGNS[1]]["beyond"])
@@ -134,6 +134,18 @@ def test_error_bars_hold_for_the_question_that_was_asked_only():
     assert t.two_audits(moved[..., SETS == 1], JOBS[SETS == 1], SETS[SETS == 1], rng) == {}
 
 
+def test_two_auditors_with_lists_of_their_own():
+    """Two lists of three wordings that share none: a third of the squared change stays, two thirds of the variance of the wordings have become luck. Counted in ten worlds against the formula
+    that the paper uses for two lists of seven (standard error .004)."""
+    rng = np.random.default_rng(3)
+    counted = [t.two_audits(rng.normal(0, 20, (60, 3, 7, 152)) + 3 * rng.standard_normal((60, 3, 7, 1)), JOBS, SETS, rng, times=4)[t.DESIGNS[8]]["beyond"] for _ in range(10)]
+    theory = t.expected(3 * (2 / 3) ** .5, ((20 ** 2 + 3 ** 2 * 2 / 3) * 2 / 76) ** .5)
+    assert .08 < theory < .14 and np.mean(counted) == pytest.approx(theory, abs=.012)
+    square = {"a": {k: np.array(18.) for k in ("square", "jobs", "both")}}  # the squared change between two wordings, 2 x 3 x 3
+    share = t.drawn_shares(t.own_lists(square, t.SHORT), square, {"a": 20 * (2 / 76) ** .5}, listed=t.SHORT)
+    assert share["value"] == pytest.approx(theory) and t.drawn_shares(t.own_lists(square), square, {"a": 20 * (2 / 76) ** .5})["value"] < theory  # longer lists, fewer disagreements
+
+
 def test_drawn_wordings_tell_a_format_from_a_wording():
     """The wordings act differently in every format, and the formats agree on average over the wordings: two audits with one wording in two formats disagree, two with drawn wordings
     do not. With an effect of the format on top both do, as often as computed."""
@@ -142,11 +154,15 @@ def test_drawn_wordings_tell_a_format_from_a_wording():
     own, base = own - own.mean(2, keepdims=True), 20 * rng.standard_normal((30, 3, 7, 152))
     r = t.two_audits(base + own, JOBS, SETS, rng, times=10)
     assert r["another format"]["beyond"] > .2 and all(abs(r[k]["beyond"] - .05) < .015 for k in (t.DESIGNS[4], t.DESIGNS[7])) and list(r) == list(t.DESIGNS)
-    y = base + own + 4 * rng.standard_normal((30, 3, 1, 1))
-    r, luck = t.two_audits(y, JOBS, SETS, rng, times=10), t.nearby({"a": y}, JOBS, SETS)["other applicants, each"]
-    each, even = t.w.moves({"a": y}, JOBS, 200), t.w.moves({"a": y.mean(2, keepdims=True)}, JOBS, 200)
-    share = t.drawn_shares({"a": even["format"]}, {"a": each["wording"]}, luck)
-    assert share["value"] == pytest.approx(r[t.DESIGNS[7]]["beyond"], abs=.02) and share["interval"][0] < share["value"] < share["interval"][1] and .15 < share["value"] < r["another format"]["beyond"]
+    computed, counted = [], []
+    for _ in range(8):  # the two differ by .02 (standard deviation) in one world
+        y = rng.normal(0, 20, (30, 3, 7, 152)) + own + 4 * rng.standard_normal((30, 3, 1, 1))
+        r, luck = t.two_audits(y, JOBS, SETS, rng, times=4), t.nearby({"a": y}, JOBS, SETS)["other applicants, each"]
+        each, even = t.w.moves({"a": y}, JOBS, 50), t.w.moves({"a": y.mean(2, keepdims=True)}, JOBS, 50)
+        share = t.drawn_shares({"a": even["format"]}, {"a": each["wording"]}, luck)
+        assert share["interval"][0] < share["value"] < share["interval"][1] and .15 < share["value"] < r["another format"]["beyond"]
+        computed.append(share["value"]); counted.append(r[t.DESIGNS[7]]["beyond"])
+    assert np.mean(computed) == pytest.approx(np.mean(counted), abs=.021)
 
 
 def test_two_auditors_with_lists_of_their_own():
@@ -210,14 +226,19 @@ def test_two_auditors_order_the_models():
     assert noise[1] / noise[0] == pytest.approx(.0025, abs=.0015)  # nothing but luck: two false alarms at 5% each
 
 
-def test_one_question_for_any_format():
+def test_auditors_with_different_formats():
     """Models that differ by 6 points (standard deviation), formats that move every model on its own by 4, wordings by 2, luck of 5 per contest: the share that belongs to the models.
     A format that moves all models alike by 9 points changes nothing."""
     rng = np.random.default_rng(31)
     y = {"a": 9 * rng.standard_normal((1, 3, 1, 1)) + 6 * rng.standard_normal((160, 1, 1, 1)) + 4 * rng.standard_normal((160, 3, 1, 1)) + 2 * rng.standard_normal((160, 3, 7, 1)) + 5 * rng.standard_normal((160, 3, 7, 152))}
-    r = t.any_question(t.w.components(y, JOBS), 25 / 76)
+    r = t.other_format(t.w.components(y, JOBS), 25 / 76)
     assert r["these contests"] == pytest.approx(36 / (36 + 16 + 4 + 25 / 76), abs=.06) and r["these contests"] < r["unlimited contests"] == pytest.approx(36 / 56, abs=.06)
-    assert t.any_question({k: -1. for k in t.w.PARTS}, 1.) == {"these contests": 0., "unlimited contests": 0.}
+    assert t.other_format({k: -1. for k in t.w.PARTS}, 1.) == {"these contests": 0., "unlimited contests": 0.}
+    pairs = [np.corrcoef(y["a"][:, f, q].mean(-1), y["a"][:, g, p].mean(-1))[0, 1] for f, g in ((0, 1), (0, 2), (1, 2)) for q, p in ((0, 1), (2, 3), (4, 5), (6, 0))]
+    assert np.mean(pairs) == pytest.approx(r["these contests"], abs=.03)  # what it stands for: audits in two formats, each with a wording of its own
+    few = {"a": y["a"][:10]}
+    low, high = t.other_format_interval(few, JOBS)
+    assert -1 < low < t.other_format(t.w.components(few, JOBS), 25 / 76)["these contests"] < high < 1 and high - low > .2 and t.other_format_interval({"a": y["a"][:3]}, JOBS) is None
 
 
 def test_the_sample_report():
@@ -328,6 +349,10 @@ def test_one_study_for_every_format():
     for key, share in (("needed", .8), ("needed for .90", .9)):
         assert v["the model"] / (v["the model"] + w / 7 + (76 * luck + 6 / 7 * w) / x[key]) == pytest.approx(share) if x[key] else v["the model"] * (1 / share - 1) <= w / 7
     assert x["these contests"]["interval"][0] < x["these contests"]["correlation"] < x["these contests"]["interval"][1] <= 1
+    for key, share in (("needed", .8), ("needed for .90", .9)):  # the ends of the two intervals belong together: at the upper end of the correlation the fewest contests are needed
+        for end, n in zip(x["these contests"]["interval"][::-1], x[f"{key}, interval"]):
+            m = end / (1 - end) * (w / 7 + (76 * luck + 6 / 7 * w) / 76)
+            assert m / (m + w / 7 + (76 * luck + 6 / 7 * w) / n) == pytest.approx(share) if n else m * (1 / share - 1) <= w / 7 + 1e-9
     weak = t.studies({"a": 20 * rng.standard_normal((4, 3, 7, 152)) + 9 * rng.standard_normal((4, 3, 7, 1))}, JOBS)["choose"]
     assert weak["one wording"]["needed"] is None  # the wordings differ more than the models: no number of contests is enough
 
@@ -385,6 +410,8 @@ def test_picking_a_question_pays_only_if_questions_differ():
     base = -10 + 20 * rng.standard_normal((60, 3, 7, 152))
     same, differ = t.picked(base, SETS), t.picked(base + 6 * rng.standard_normal((60, 3, 7, 1)), SETS)
     assert same["the question"]["reported"] < 7 and same["the question"]["true"] == pytest.approx(10, abs=.8) == same["the wording"]["true"]
+    a, b = same["the wording"], differ["the wording"]
+    assert a["reported"] < a["elsewhere"] - .5 and a["elsewhere"] == pytest.approx(a["of one at random, reported"], abs=.3) and b["reported"] < b["elsewhere"] < b["of one at random, reported"] - 1
     assert differ["the question"]["true"] < 5 and differ["the question"]["true"] < differ["the wording"]["true"] < differ["the question"]["of one at random, true"] == pytest.approx(10, abs=.8)
 
 
@@ -482,7 +509,7 @@ def test_the_whole_way_with_known_floors():
         assert study["one wording"]["these contests"]["error"] ** 2 == pytest.approx(sum(study["variance"][k] for k in ("the wording, alike in all models", "the wording, different in each model", "luck")))
     assert np.mean([v["variance"]["luck"] for v in r["studies"].values()]) == pytest.approx(r["nearby"]["other applicants"] ** 2 / 2)  # the same luck as in the figure
     a, low, high, old, young = r["an audit with drawn wordings"][labels[0]]["rate"]
-    assert a == pytest.approx(old - young) and set(r["the format as a random facet"]) == {"these contests", "unlimited contests"}
+    assert a == pytest.approx(old - young) and set(r["auditors with different formats"]) == {"these contests", "unlimited contests", "interval"}
     assert low < a < high and a - low == pytest.approx(high - a) and set(r["an audit with drawn wordings"]) == set(labels)
     share = r["computed shares"]["wording"]
     assert .05 <= share[76]["interval"][0] < share[76]["value"] < share[76]["interval"][1] < share[608]["interval"][1] and all(0 < v < 1 for x in r["one winner in all versions"].values() for v in x.values())
