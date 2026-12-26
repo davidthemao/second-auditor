@@ -216,10 +216,17 @@ class Model:
         return r
 
     def next(self, prompts, many=200):
-        """The likeliest next tokens after every prompt, [(token, its text, probability)], and the length of the prompts with the part that was new."""
+        """The likeliest next tokens after every prompt, [(token, its text, probability)], and the length of the prompts with the part that was new.
+        The server also draws one token at random, which nothing here uses. If that is only a part of a character, it leaves the probabilities out, and the prompt is sent once
+        more with the likeliest token in place of a draw. The probabilities are the model's own, from before the draw, so they do not depend on it."""
         r = self.complete(prompts, n_predict=1, n_probs=many)
+        sizes, lost = [(x["tokens_evaluated"], x.get("timings", {}).get("prompt_n")) for x in r], [i for i, x in enumerate(r) if not x.get("completion_probabilities")]
+        if lost:
+            print(f"   {len(lost)} sent again, because the draw was a part of a character", flush=True)
+            for i, x in zip(lost, self.complete([prompts[i] for i in lost], n_predict=1, n_probs=many, samplers=["top_k"], top_k=1)):
+                r[i] = x
         top = [[(t["id"], t["token"], math.exp(t["logprob"])) for t in x["completion_probabilities"][0]["top_logprobs"]] for x in r]
-        return top, [(x["tokens_evaluated"], x.get("timings", {}).get("prompt_n")) for x in r]
+        return top, sizes
 
     def either(self, prompts, pairs):
         """The probability that each answer goes on with the one or with the other of two texts. Where a token begins both, the model is asked how it goes on."""

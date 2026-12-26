@@ -1,9 +1,9 @@
 # The plan of the experiment
 
-These are entries 13 to 20 of the project's dated plan, word for word. Entry 13 was written before the first question was asked, and all of them before any gap of the
+These are entries 13 to 21 of the project's dated plan, word for word. Entry 13 was written before the first question was asked, and all of them before any gap of the
 experiment was computed. Entries 1 to 12 are about earlier analyses of published decisions and mention other unpublished work. They will be added in February 2027.
 Until then this checksum fixes them: the complete plan, with these entries, is the file with SHA-256
-`acdd64b88682027b9ab4ccdb4f5b7c37a6b18d229af2f5de2d3021c77b6216d8`.
+`c89ff71ffb9c1486f33e773b813d4c8da593a0440f4378cd7e42f35b2b0c4287`.
 
 # Amendment 13: recorded 25 December 2026 at 12:05 PM Eastern, before any question of the experiment was asked
 
@@ -381,3 +381,13 @@ the next entry says so.
 the two, and how often two audits of one model disagree if they ask the same question, another wording, or another format. Intervals come from the occupations only, since four models say little about models in general. We expect that both changes
 move the gap, that the format moves it further than the wording, and that audits in different formats disagree in more than 10% of the pairs. These expectations do not count among the nine predictions. If the four models show something else,
 the paper says so in the same place.
+
+# Amendment 21: recorded 26 December 2026 at 12:11 AM Eastern, before any gap of the experiment was computed
+
+A correction of the program that asks the questions. It changes no answer that was read, no measure and no prediction, and no gap of the experiment has been computed or looked at.
+
+**What happened.** On 26 December at 12:04 AM Eastern, after 57,129 answers, the run could not read one answer of Ministral 3 and left out the rest of that block (set 1, quarter 2), as it does when a block fails twice. We read the
+probabilities of the next token. The server also draws one token at random, which we do not use. If this token is only a part of a character, as it was here, the server leaves the probabilities out.
+
+**What we changed.** The program sends such a prompt once more and takes the likeliest token in place of a draw. The probabilities are those from before the draw: for the nine prompts of the round that failed, they were equal to six decimals
+under four seeds and with the likeliest token. The log of the run counts these cases. When the run goes on, it asks the missing questions first. Everything else stays as it was.

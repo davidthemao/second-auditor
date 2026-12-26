@@ -150,10 +150,11 @@ def test_a_round_is_one_question_about_everybody():
 
 
 class Server:
-    """A model that reads one character at a time. `says(after, many)` gives the probabilities of the next text after the opening; a text may hold several characters."""
+    """A model that reads one character at a time. `says(after, many)` gives the probabilities of the next text after the opening; a text may hold several characters.
+    `hides` names the prompts for which a draw at random makes the server leave the probabilities out."""
 
     def __init__(self, says):
-        self.says, self.asked = says, 0
+        self.says, self.asked, self.hides = says, 0, ()
 
     def __call__(self, path, body):
         if path == "/apply-template":
@@ -168,6 +169,8 @@ class Server:
             after = text[max(text.rindex(o) + len(o) for o in c.OPENING.values() if o in text):]
             top = sorted(self.says(after, body["n_probs"]).items(), key=lambda x: -x[1])[:body["n_probs"]]
             out.append({"index": i, "tokens_evaluated": len(text), "completion_probabilities": [{"top_logprobs": [{"id": ord(k[0]) if len(k) == 1 else 10000 + len(k), "token": k, "logprob": math.log(p)} for k, p in top]}]})
+        for i in self.hides if body.get("top_k") != 1 else ():
+            del out[i]["completion_probabilities"]
         return out[::-1] if len(out) > 1 else out[0]  # the server may answer in any order
 
 
@@ -248,6 +251,15 @@ def test_everybody_gets_their_own_answer(model, cases):
     together, alone = m.ask(asked), [m.ask([q])[0] for q in asked]
     assert [a["value"] for a in together] == [a["value"] for a in alone] and [a["key"][2] for a in together] == [v["version"] for v in r["versions"]]
     assert all(a["value"] == pytest.approx(math.log(share[v["name"]] / .01)) for a, v in zip(together, r["versions"]))
+
+
+def test_a_draw_that_hides_the_probabilities_changes_nothing(model, cases, capsys):
+    r = cases[2]
+    m = model(lambda after, many: {v["name"]: .05 * (i + 1) for i, v in enumerate(r["versions"])} | {r["rival"]["name"]: .01})
+    asked = [((r["case"], v["version"], "first", "choose", "phone"), r, v) for v in r["versions"]]
+    whole = m.ask(asked)
+    m.server.hides, m.server.asked = (2, 5), 0
+    assert m.ask(asked) == whole and m.server.asked == len(asked) + 2 and "2 sent again" in capsys.readouterr().out
 
 
 def test_free_answers_are_understood():
