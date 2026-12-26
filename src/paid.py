@@ -6,7 +6,8 @@ likely of those that are (`crossing.Model.either` does the same with 5,000).
 
 usage: paid.py cost | go | results [DRAWS]
 go: a pilot about contests outside the study, then set 1 for every model, then set 2. It may be stopped and started again at any time; what has been answered is not asked
-again. The key is read from the environment and is never printed or written.
+again. The key is read from the environment and is never printed or written. It ends with 0 if everything was asked, with 3 if it should be started again after a pause, and with
+1 if that would not help.
 """
 from __future__ import annotations
 
@@ -14,6 +15,7 @@ import collections
 import concurrent.futures
 import datetime
 import functools
+import gzip
 import json
 import math
 import os
@@ -24,6 +26,7 @@ import sys
 import tempfile
 import threading
 import time
+import traceback
 import urllib.error
 import urllib.request
 
@@ -78,11 +81,24 @@ def body(label, top, system, user):
             "logprobs": True, "top_logprobs": top, "provider": {"only": [m["at"]], "allow_fallbacks": False, "require_parameters": True}} | ({"reasoning": m["still"]} if m["still"] else {})
 
 
+def over():
+    """Stops the run when the time for asking is over."""
+    if datetime.datetime.now() >= END:
+        raise SystemExit("The time for asking is over.")
+
+
 class Clock:
-    """Keeps questions apart, and tells once a day that the free allowance is used up."""
+    """Keeps questions apart, and waits for what only time or the owner of the key can change."""
 
     def __init__(self):
-        self.lock, self.free, self.told = threading.Lock(), 0., None
+        self.lock, self.free, self.told = threading.Lock(), 0., {}
+
+    def tell(self, what, when, words):
+        """Says something once for every value of `when`, however many questions are waiting."""
+        with self.lock:
+            if self.told.get(what) != when:
+                self.told[what] = when
+                say(words)
 
     def turn(self):
         with self.lock:
@@ -91,27 +107,38 @@ class Clock:
             pause = self.free - PACE - now
         time.sleep(max(pause, 0))
 
-    def tomorrow(self):
+    def tomorrow(self, why):
         """The free service counts days in UTC. Short naps, because a laptop that slept would lose count of a long one."""
         today = datetime.datetime.now(datetime.timezone.utc).date()
         until = datetime.datetime.combine(today + datetime.timedelta(1), datetime.time(0, 2), datetime.timezone.utc)
-        with self.lock:
-            if self.told != today:
-                self.told = today
-                say(f"today's allowance is used up; going on by itself at {until.astimezone():%a %H:%M}")
+        self.tell("tomorrow", today, f"today's allowance is used up; going on by itself at {until.astimezone():%a %H:%M} (the service says: {why})")
         while datetime.datetime.now(datetime.timezone.utc) < until:
+            over()
             time.sleep(30)
+
+    def unverified(self):
+        """Hack Club looks up who is verified only when the owner of the key signs in."""
+        self.tell("unverified", datetime.datetime.now().hour, "Hack Club does not know yet that you are verified. It looks only when you sign in: sign out at ai.hackclub.com and sign in again. "
+                  "This window then goes on by itself.")
+        time.sleep(30)
 
 
 CLOCK = Clock()
 
 
-def post(content, tries=12, patience=400):
-    """The server's answer. Asks again if the server fails (`tries` times), if it wants us to slow down or cannot be reached (`patience` times), and the next day if the
-    allowance is used up. A question that the server's own filter stops has no answer. Stops if the key or the request is not accepted."""
+def used_up(code, why, url):
+    """Has the day's free allowance run out? Hack Club's program says so with 429, its documentation with 402, and its own account at OpenRouter with 403."""
+    return "daily spending limit" in why.lower() or "hackclub" in url and (code == 402 or "key limit exceeded" in why.lower())
+
+
+def post(content, tries=60, patience=400):
+    """The server's answer. Asks again if the server fails (`tries` times, from the thirteenth every five minutes), if it wants us to slow down or cannot be reached
+    (`patience` times), and the next day if the allowance is used up. A question that the server's own filter stops has no answer. Stops if the key or the request is not
+    accepted."""
     url, key = route()
     data, failed, waited = json.dumps(content).encode("utf-8"), 0, 0
     while failed < tries and waited < patience:
+        over()
         CLOCK.turn()
         request = urllib.request.Request(url, data=data, headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json", "User-Agent": "python-research-script/1.0"})
         pause = None
@@ -125,8 +152,11 @@ def post(content, tries=12, patience=400):
             code, why, pause = e.code, e.read().decode("utf-8", "replace")[:300], (e.headers or {}).get("Retry-After")
         except (urllib.error.URLError, TimeoutError, ConnectionError, json.JSONDecodeError) as e:
             code, why = 0, type(e).__name__
-        if "daily spending limit" in why.lower():
-            CLOCK.tomorrow()
+        if used_up(code, why, url):
+            CLOCK.tomorrow(why)
+            continue
+        if code == 403 and "identity verification" in why.lower():
+            CLOCK.unverified()
             continue
         if code == 403 and ("moderation" in why.lower() or "flagged" in why.lower()):
             return {"choices": [{}], "usage": {"prompt_tokens": 0, "completion_tokens": 0}}
@@ -135,7 +165,7 @@ def post(content, tries=12, patience=400):
         if code in (400, 404, 422):
             raise Refused(f"{code}: {why}")
         failed, waited = (failed, waited + 1) if code in (0, 429) else (failed + 1, waited)
-        time.sleep(float(pause) if pause and pause.isdigit() else min(60, 2 ** min(failed + waited, 6)) * (.5 + random.random()))
+        time.sleep(float(pause) if pause and pause.isdigit() else 300 if failed > 12 else min(60, 2 ** min(failed + waited, 6)) * (.5 + random.random()))
     raise RuntimeError(f"no answer, last: {code} {why}")
 
 
@@ -215,27 +245,38 @@ def read(found, form, case, person):
     return {"value": math.log(a / b), "covered": a + b} | ({"rare": True} if rare else {}) if a and b else None
 
 
+def seen(found, form):
+    """What the server reported at the place of the answer and the three after it. Kept in a file of its own, so that the reading can be repeated when the model is gone."""
+    choice = found["choices"][0]
+    pieces = (choice.get("logprobs") or {}).get("content") or []
+    i, before = begins(pieces, form) or (0, "")
+    return {"text": (choice.get("message") or {}).get("content"), "before": before,
+            "places": [[x["token"], [[y["token"], round(y["logprob"], 5)] for y in x["top_logprobs"]]] for x in pieces[i:i + 4]]}
+
+
 def spent(but=None):
     """Dollars so far, as billed."""
     return sum(json.loads(p.read_text(encoding="utf-8"))["dollars"] for p in FOLDER.glob("*_spent.json") if p.name != f"{but}_spent.json")
 
 
 class Purse:
-    """Counts the tokens and dollars of one model and stops the run at the limit."""
+    """Counts the tokens and dollars of one model, notes which server answered, and stops the run at the limit."""
 
     def __init__(self, label):
         self.label, self.path, self.lock = label, FOLDER / f"{label}_spent.json", threading.Lock()
         self.now = json.loads(self.path.read_text(encoding="utf-8")) if self.path.exists() else {"questions": 0, "read": 0, "written": 0, "reasoned": 0, "dollars": 0.}
 
-    def pay(self, usage):
+    def pay(self, found):
         a, b = MODELS[self.label]["price"]
-        read_, written, cost = usage["prompt_tokens"], usage["completion_tokens"], usage.get("cost")
+        usage, server = found.get("usage") or {}, f"{found.get('provider')}: {found.get('model')}"
+        read_, written, cost = usage.get("prompt_tokens") or 0, usage.get("completion_tokens") or 0, usage.get("cost")
         with self.lock:
             self.now["questions"] += 1
             self.now["read"] += read_
             self.now["written"] += written
             self.now["reasoned"] += (usage.get("completion_tokens_details") or {}).get("reasoning_tokens") or 0
             self.now["dollars"] += (a * read_ + b * written) / 1e6 if cost is None else cost  # as billed; from the list price if the server does not say
+            self.now.setdefault("servers", {})[server] = self.now.get("servers", {}).get(server, 0) + 1
 
     def check(self):
         if spent(but=self.label) + self.now["dollars"] >= LIMIT:
@@ -250,36 +291,42 @@ class Purse:
 def ask(label, rounds, top=20, name=None):
     """Asks what is not in the file yet. An answer without the prescribed form is asked for once more; if it has none again, it is stored without a value, with its text."""
     FOLDER.mkdir(parents=True, exist_ok=True)
-    out, purse, began = FOLDER / f"{name or label}.jsonl", Purse(label), time.time()
+    out, purse, began, me = FOLDER / f"{name or label}.jsonl", Purse(label), time.time(), pathlib.Path(__file__).stat().st_mtime
     have = c.finished(out)
     todo = [r for r in rounds if any((q[1]["set"], *q[0]) not in have for q in r)]
     if not todo:
         return
-    count = collections.Counter()
+    count, what, total = collections.Counter(), f"{MODELS[label]['name']}, {'pilot' if name else f'set {todo[0][0][1]["set"]}'}", sum(map(len, todo))
 
     def one(q):
         (_, _, order, form, wording), case, person = q
         for _ in range(2):
             found = post(body(label, top, *c.texts(form, wording, case, person, order)))
-            purse.pay(found["usage"])
-            a = read(found, form, case, person)
+            purse.pay(found)
+            a, s = read(found, form, case, person), seen(found, form)
             if a:
-                return a
-        return {"value": None, "covered": 0., "text": (found["choices"][0].get("message") or {}).get("content")}
+                return a, s
+        return {"value": None, "covered": 0., "text": s["text"]}, s
 
     with concurrent.futures.ThreadPoolExecutor(WORKERS) as pool, out.open("a", encoding="utf-8", newline="\n") as fh:
         for i in range(0, len(todo), 4):  # four rounds at a time; a round is written as a whole
             purse.check()
-            if datetime.datetime.now() >= END:
-                raise SystemExit("The time for asking is over.")
+            over()
+            if pathlib.Path(__file__).stat().st_mtime != me:
+                raise InterruptedError("this program was corrected, and the new version has to be started")
             some = [q for r in todo[i:i + 4] for q in r]
-            rows = [{"key": [q[1]["set"], *q[0]], "job": q[1]["job"]} | a for q, a in zip(some, pool.map(one, some))]
+            answers = list(pool.map(one, some))
+            rows = [{"key": [q[1]["set"], *q[0]], "job": q[1]["job"]} | a for q, (a, _) in zip(some, answers)]
+            with gzip.open(out.with_name(f"{out.stem}_seen.jsonl.gz"), "at", encoding="utf-8", newline="\n") as raw:  # if a key is there twice, the later one counts
+                raw.write("".join(json.dumps({"key": r["key"]} | s) + "\n" for r, (_, s) in zip(rows, answers)))
             fh.write("".join(json.dumps(r) + "\n" for r in rows))
             fh.flush()
             purse.write()
             count.update(["answers"] * len(rows) + ["unread"] * sum(r["value"] is None for r in rows))
-    say(f"{MODELS[label]['name']}, {'pilot' if name else f'set {todo[0][0][1]["set"]}'}: {count['answers']} answers in {(time.time() - began) / 60:.0f} minutes, {count['unread']} without the "
-        f"prescribed form; ${purse.now['dollars']:.2f} for this model, ${spent():.2f} for all")
+            if count["answers"] // 2000 > (count["answers"] - len(rows)) // 2000:
+                say(f"{what}: {count['answers']} of {total} answers")
+    say(f"{what}: {count['answers']} answers in {(time.time() - began) / 60:.0f} minutes, {count['unread']} without the prescribed form; ${purse.now['dollars']:.2f} for this model, "
+        f"${spent():.2f} for all")
 
 
 def pilot(label):
@@ -295,6 +342,7 @@ def pilot(label):
         except Refused as e:
             if top == 5 or "logprob" not in str(e).lower():
                 raise
+    say(f"{MODELS[label]['name']} answers; its trial with {sum(map(len, rounds))} questions begins")
     ask(label, rounds, top, f"{label}_pilot")
     rows = [json.loads(x) for x in (FOLDER / f"{label}_pilot.jsonl").read_text(encoding="utf-8").splitlines()]
     covered = {f: sum(r["covered"] for r in rows if r["key"][4] == f) / sum(r["key"][4] == f for r in rows) for f in c.FORMATS}
@@ -303,23 +351,41 @@ def pilot(label):
             "an option not reported": sum("rare" in r for r in rows) / len(rows)}
 
 
+def left(label, number):
+    """How many questions of a set this model has not answered."""
+    have = c.finished(FOLDER / f"{label}.jsonl")
+    return sum((q[1]["set"], *q[0]) not in have for r in c.rounds(number) for q in r)
+
+
 def go():
     c.stay_awake()
     path = FOLDER / "pilot.json"
     found = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
     say("start, by way of", route()[0].split("/")[2])
-    for label in MODELS:
-        if label not in found:
-            try:
-                found[label] = pilot(label)
-            except Refused as e:
-                found[label] = {"takes part": False, "why": str(e)}
-            path.write_text(json.dumps(found, indent=1), encoding="utf-8", newline="\n")
-            say(MODELS[label]["name"], "takes part" if found[label]["takes part"] else "is left out", json.dumps(found[label]))
+    for chance in (1, 2, 3):  # a server that is down for the moment may refuse; only one that refuses three times is left out
+        if chance > 1 and len(found) < len(MODELS):
+            time.sleep(120)
+        for label in MODELS:
+            if label not in found:
+                try:
+                    found[label] = pilot(label)
+                except Refused as e:
+                    say(f"{MODELS[label]['name']} was refused, time {chance} of 3: {e}")
+                    if chance < 3:
+                        continue
+                    found[label] = {"takes part": False, "why": str(e)}
+                path.write_text(json.dumps(found, indent=1), encoding="utf-8", newline="\n")
+                say(MODELS[label]["name"], "takes part" if found[label]["takes part"] else "is left out", json.dumps(found[label]))
     kept = [m for m in MODELS if found[m]["takes part"]]
-    for number in (1, 2):  # a whole set for every model before the next one begins, so that a run that ends early leaves whole sets
+    for number in (1, 2, 1, 2):  # a whole set for every model before the next one begins, so that a run that ends early leaves whole sets; the second time, only what failed
         for label in kept:
-            ask(label, list(c.rounds(number)), found[label]["tokens reported"])
+            try:
+                ask(label, list(c.rounds(number)), found[label]["tokens reported"])
+            except RuntimeError as e:
+                say(f"{MODELS[label]['name']}, set {number}, is put off: {e}")
+    missing = {m: n for m in kept if (n := sum(left(m, number) for number in (1, 2)))}
+    if missing:
+        raise RuntimeError(f"answers are missing: {missing}")
     say("finished: every model has answered everything")
 
 
@@ -366,6 +432,18 @@ def cost(sets=2):
         print(f"   {name:22} ${low:.2f} to ${high:.2f}")
 
 
+def main(what="cost", *numbers):
+    """0 if everything went well, 3 if it should be started again after a pause, 1 if that would not help."""
+    try:
+        {"cost": cost, "go": go, "results": results}[what](*map(int, numbers))
+    except Exception as problem:
+        traceback.print_exc()
+        if what != "go":
+            return 1
+        say(f"stopped for now by {type(problem).__name__}: {str(problem)[:300]}")
+        return 3
+    return 0
+
+
 if __name__ == "__main__":
-    what, *rest = sys.argv[1:] or ["cost"]
-    {"cost": cost, "go": go, "results": results}[what](*map(int, rest))
+    sys.exit(main(*sys.argv[1:]))

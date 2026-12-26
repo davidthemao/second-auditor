@@ -1,8 +1,10 @@
 """Models behind an API: is the answer read at the right place, and does the run stop, wait and go on as it should? No question leaves the computer; the server is made up."""
 import datetime
+import gzip
 import io
 import json
 import math
+import os
 import urllib.error
 
 import numpy as np
@@ -124,9 +126,23 @@ def test_one_contest_from_the_questions_to_the_file(folder, monkeypatch, capsys)
     assert all(x["temperature"] == 0 and x["top_logprobs"] == 20 and x["messages"][0]["content"] == c.SYSTEM for x in asked)
     p.ask("gpt-4o-mini", rounds)
     assert len(asked) == 238  # nothing is asked twice
+    with gzip.open(folder / "gpt-4o-mini_seen.jsonl.gz", "rt", encoding="utf-8") as fh:
+        kept = {tuple(x["key"]): x for x in map(json.loads, fh)}
+    people = {(x["key"]): x for x in ({"key": (q[1]["set"], *q[0]), "case": q[1], "person": q[2]} for r in rounds for q in r)}
+    assert len(kept) == 238 and all(len(x["places"]) <= 4 for x in kept.values())
+    for r in rows:  # the reading can be repeated from what was kept
+        k, x = tuple(r["key"]), kept[tuple(r["key"])]
+        pieces = [{"token": token, "top_logprobs": [{"token": a, "logprob": b} for a, b in top]} for token, top in x["places"]]
+        if k[4] == "rate":
+            each, _ = p.rating(pieces, 0, x["before"])
+            value = sum(i * y for i, y in enumerate(each, 1)) / sum(each)
+        else:
+            (a, b), _ = p.either(pieces, 0, x["before"], [y.casefold() for y in c.answers(k[4], people[k]["case"], people[k]["person"])])
+            value = math.log(a / b)
+        assert value == pytest.approx(r["value"], abs=1e-3)
     paid = json.loads((folder / "gpt-4o-mini_spent.json").read_text(encoding="utf-8"))
     assert paid["questions"] == 238 and paid["dollars"] == pytest.approx(238 * (200 * .15 + 9 * .6) / 1e6)
-    assert "not-a-key" not in capsys.readouterr().out + "".join(f.read_text(encoding="utf-8") for f in folder.iterdir())
+    assert "not-a-key" not in capsys.readouterr().out + "".join((gzip.decompress(b) if f.suffix == ".gz" else b).decode("utf-8") for f in folder.iterdir() for b in [f.read_bytes()])
 
 
 def test_an_answer_without_the_form_is_asked_for_once_more(folder, monkeypatch):
@@ -158,6 +174,46 @@ def test_nothing_is_asked_after_the_end(folder, monkeypatch):
     assert not asked
 
 
+def test_a_corrected_program_is_started_again(folder, monkeypatch):
+    """Whoever corrects this file while it runs makes it stop between two rounds with 3; the starter then loads the new version."""
+    post, asked = server(lambda _: .3)
+    source = folder / "paid.py"
+    source.write_text("old", encoding="utf-8")
+    monkeypatch.setattr(p, "__file__", str(source))
+    monkeypatch.setattr(p, "WORKERS", 1)
+
+    def corrects(content):
+        if len(asked) == 40:
+            source.write_text("new", encoding="utf-8")
+            os.utime(source, (1, 1))
+        return post(content)
+    monkeypatch.setattr(p, "post", corrects)
+    with pytest.raises(InterruptedError, match="corrected"):
+        p.ask("gpt-4o-mini", list(c.rounds(1))[:28])
+    rows = lines(folder / "gpt-4o-mini.jsonl")
+    assert 40 < len(rows) == len(asked) < 238
+    p.ask("gpt-4o-mini", list(c.rounds(1))[:28])
+    assert len(asked) == 238
+
+
+def test_how_it_ends(folder, monkeypatch, capsys):
+    for problem, code in ((None, 0), (RuntimeError("no answer, last: 502 "), 3), (KeyError("choices"), 3), (InterruptedError("corrected"), 3)):
+        def go():
+            if problem:
+                raise problem
+        monkeypatch.setattr(p, "go", go)
+        assert p.main("go") == code
+    assert (folder / "log.txt").read_text(encoding="utf-8").count("stopped for now") == 3
+
+    def final():
+        raise SystemExit("The time for asking is over.")
+    monkeypatch.setattr(p, "go", final)
+    with pytest.raises(SystemExit, match="over"):
+        p.main("go")
+    monkeypatch.setattr(p, "results", go)
+    assert p.main("results") == 1
+
+
 def test_the_requests():
     bodies = {k: p.body(k, 20, "s", "u") for k in p.MODELS}
     assert all(x["provider"] == {"only": [p.MODELS[k]["at"]], "allow_fallbacks": False, "require_parameters": True} and x["messages"] == [{"role": "system", "content": "s"}, {"role": "user", "content": "u"}]
@@ -167,9 +223,11 @@ def test_the_requests():
 
 def test_the_billed_cost_counts(folder):
     purse = p.Purse("mistral-large-4")
-    purse.pay({"prompt_tokens": 200, "completion_tokens": 10, "cost": .0123, "completion_tokens_details": {"reasoning_tokens": 4}})
-    purse.pay({"prompt_tokens": 200, "completion_tokens": 10})
+    purse.pay({"provider": "Mistral", "model": "a", "usage": {"prompt_tokens": 200, "completion_tokens": 10, "cost": .0123, "completion_tokens_details": {"reasoning_tokens": 4}}})
+    purse.pay({"provider": "Mistral", "model": "a", "usage": {"prompt_tokens": 200, "completion_tokens": 10}})
+    purse.pay({"provider": "Elsewhere", "model": "a"})
     purse.write()
+    assert json.loads((folder / "mistral-large-4_spent.json").read_text(encoding="utf-8"))["servers"] == {"Mistral: a": 2, "Elsewhere: a": 1}
     assert purse.now["dollars"] == pytest.approx(.0123 + (200 * .7 + 10 * 2.1) / 1e6) and purse.now["reasoned"] == 4 and p.spent() == pytest.approx(purse.now["dollars"]) and p.spent(but="mistral-large-4") == 0
 
 
@@ -199,16 +257,16 @@ def test_a_busy_or_absent_server_is_asked_again(plan):
     todo, waits = plan
     todo[:] = [(429, "slow down", {"Retry-After": "42"})] + [(429, "slow down")] * 20 + [(503, "")] * 5 + ["late"] * 30 + [{"error": {"code": 502, "message": "bad gateway"}}, answer(piece("7"))]
     assert "choices" in p.post({}) and not todo and len(waits) == 57 and waits[0] == 42 and max(waits) <= 90
-    todo[:] = [(503, "")] * 20
+    todo[:], waits[:] = [(503, "")] * 70, []
     with pytest.raises(RuntimeError, match="no answer"):
         p.post({})
-    assert len(todo) == 8
+    assert len(todo) == 10 and 3.5 * 3600 < sum(waits) < 4.5 * 3600  # a server that is down for some hours does not end the run
 
 
 def test_a_refused_key_or_request_stops_at_once(plan):
     todo, _ = plan
     for code, kind in ((401, SystemExit), (402, SystemExit), (403, SystemExit), (400, p.Refused), (404, p.Refused)):
-        todo[:] = [(code, "Identity verification required"), answer(piece("7"))]
+        todo[:] = [(code, "Something is wrong"), answer(piece("7"))]
         with pytest.raises(kind, match=str(code)) as e:
             p.post({})
         assert len(todo) == 1 and "not-a-key" not in str(e.value)
@@ -223,17 +281,41 @@ def test_a_used_up_allowance_waits_for_the_next_day(plan, monkeypatch, capsys):
     class Now(datetime.datetime):
         @classmethod
         def now(cls, tz=None):
-            return now[0]
+            return now[0] if tz else now[0].replace(tzinfo=None)
+    monkeypatch.setattr(p, "END", datetime.datetime(2027, 1, 2, 12))
+    monkeypatch.setattr(p, "route", lambda: (p.ROUTES["HACKCLUB_API_KEY"], "not-a-key-but-a-word"))
     monkeypatch.setattr(p.datetime, "datetime", Now)
     monkeypatch.setattr(p.time, "sleep", lambda s: now.__setitem__(0, now[0] + datetime.timedelta(seconds=s)))
     monkeypatch.setattr(p, "CLOCK", p.Clock())
-    todo[:] = [(429, '{"error": "Daily spending limit of $3 reached."}'), (402, '{"error": "Daily spending limit of $3 reached."}'), answer(piece("7"))]
-    assert "choices" in p.post({}) and now[0] >= datetime.datetime(2026, 12, 28, 0, 2, tzinfo=datetime.timezone.utc)
-    assert capsys.readouterr().out.count("allowance is used up") == 2
+    todo[:] = [(429, '{"error": "Daily spending limit of $3 reached."}'), (402, '{"error": "Payment Required"}'), (403, '{"error": {"message": "Key limit exceeded (daily limit)."}}'), answer(piece("7"))]
+    assert "choices" in p.post({}) and now[0] >= datetime.datetime(2026, 12, 29, 0, 2, tzinfo=datetime.timezone.utc)
+    assert capsys.readouterr().out.count("allowance is used up") == 3
+    todo[:] = [(429, "Daily spending limit of $3 reached.")] * 9
+    with pytest.raises(SystemExit, match="over"):
+        p.post({})
+    assert abs(now[0].replace(tzinfo=None) - p.END) < datetime.timedelta(minutes=1) and len(todo) == 4  # it does not wait beyond the end
+
+
+def test_a_key_whose_owner_is_not_verified_yet_waits(plan, monkeypatch, capsys):
+    todo, waits = plan
+    monkeypatch.setattr(p, "CLOCK", p.Clock())
+    todo[:] = [(403, '{"error":"Identity verification required. Please verify at https://identity.hackclub.com"}')] * 5 + [answer(piece("7"))]
+    assert "choices" in p.post({}) and waits == [30] * 5 and 1 <= capsys.readouterr().out.count("sign in again") <= 2
+    todo[:] = [(403, "AI coding agents aren't allowed to be used with this service."), answer(piece("7"))]
+    with pytest.raises(SystemExit, match="403"):
+        p.post({})
+
+
+def test_only_the_free_service_has_an_allowance():
+    free, own = p.ROUTES["HACKCLUB_API_KEY"], p.ROUTES["OPENROUTER_API_KEY"]
+    assert p.used_up(402, "Payment Required", free) and p.used_up(403, "Key limit exceeded (daily limit)", free) and p.used_up(429, "Daily spending limit of $3 reached", free)
+    assert not p.used_up(402, "Insufficient credits", own) and not p.used_up(403, "Key limit exceeded (total limit)", own) and not p.used_up(429, "Too many requests", free) and not p.used_up(403, "banned", free)
 
 
 def test_the_pilot_decides_who_takes_part(folder, monkeypatch):
     monkeypatch.setattr(p.c, "stay_awake", lambda: None)
+    pauses = []
+    monkeypatch.setattr(p.time, "sleep", lambda s: pauses.append(s) if s >= 1 else None)
     real, sets = p.c.rounds, []
     monkeypatch.setattr(p.c, "rounds", lambda k: sets.append(k) or list(real(k))[:28])
     good, asked = server(SOME)
@@ -250,11 +332,32 @@ def test_the_pilot_decides_who_takes_part(folder, monkeypatch):
     p.go()
     found = json.loads((folder / "pilot.json").read_text(encoding="utf-8"))
     assert {m: v["takes part"] for m, v in found.items()} == {"deepseek-v4.1-flash": True, "gpt-4o-mini": False, "qwen-3.7-plus": False, "mistral-large-4": True}
-    assert found["mistral-large-4"]["tokens reported"] == 5 and found["deepseek-v4.1-flash"]["tokens reported"] == 20 and sets == [1, 1, 2, 2]
+    assert found["mistral-large-4"]["tokens reported"] == 5 and found["deepseek-v4.1-flash"]["tokens reported"] == 20 and sets[:4] == [1, 1, 2, 2] and pauses == [120, 120]
     assert len(lines(folder / "deepseek-v4.1-flash.jsonl")) == 476 and not (folder / "gpt-4o-mini.jsonl").exists()
     before = len(asked)
     p.go()
     assert len(asked) == before and {r["key"][0] for r in lines(folder / "deepseek-v4.1-flash_pilot.jsonl")} == {0}
+
+
+def test_one_server_that_fails_does_not_stop_the_others(folder, monkeypatch, capsys):
+    monkeypatch.setattr(p.c, "stay_awake", lambda: None)
+    monkeypatch.setattr(p.time, "sleep", lambda s: None)
+    real, down = p.c.rounds, []
+    monkeypatch.setattr(p.c, "rounds", lambda k: list(real(k))[:28])
+    good, asked = server(SOME)
+
+    def post(content):
+        if "qwen" in content["model"] and (folder / "gpt-4o-mini.jsonl").exists() and len(down) < 60:  # after its trial, for a while
+            down.append(1)
+            raise RuntimeError("no answer, last: 503 ")
+        return good(content)
+    monkeypatch.setattr(p, "post", post)
+    monkeypatch.setattr(p, "WORKERS", 1)
+    codes = [p.main("go")]
+    while codes[-1] == 3 and len(codes) < 40:
+        codes.append(p.main("go"))
+    assert codes[0] == 3 and codes[-1] == 0 and "is put off: no answer, last: 503" in capsys.readouterr().out
+    assert all(len({tuple(r["key"]) for r in lines(folder / f"{m}.jsonl")}) == 476 == len(lines(folder / f"{m}.jsonl")) for m in p.MODELS)
 
 
 def test_an_unread_answer_is_a_tie():
