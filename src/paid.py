@@ -33,16 +33,19 @@ import urllib.request
 import crossing as c
 
 FOLDER = c.ROOT / "data" / "paid"
-LIMIT = 15.  # dollars, all models together
+LIMIT = 15.  # dollars, all models together, if we pay for the answers ourselves
 END = datetime.datetime(2027, 1, 2, 12)  # Eastern; nothing is asked after this
 LONGEST, WORKERS, PACE = 32, 12, .26  # tokens an answer may have; questions at the same time; seconds between two questions (the free service allows 7,500 in half an hour)
 ROUTES = {"HACKCLUB_API_KEY": "https://ai.hackclub.com/proxy/v1/chat/completions", "OPENROUTER_API_KEY": "https://openrouter.ai/api/v1/chat/completions"}
-MODELS = {  # at: the only server that may answer; still: how a model that reasons first is told not to; price: dollars for a million tokens read and written, on 25 December 2026
-    "deepseek-v4.1-flash": {"name": "DeepSeek V4.1 Flash", "model": "deepseek/deepseek-v4.1-flash-1214", "at": "deepseek", "still": {"effort": "none"}, "price": (.15, .60)},
-    "gpt-4o-mini": {"name": "GPT-4o mini", "model": "openai/gpt-4o-mini-2024-07-18", "at": "openai", "still": None, "price": (.15, .60)},
-    "qwen-3.7-plus": {"name": "Qwen 3.7 Plus", "model": "qwen/qwen3.7-plus", "at": "alibaba/us-east-1", "still": {"enabled": False}, "price": (.32, 1.28)},
-    "mistral-large-4": {"name": "Mistral Large 4", "model": "mistralai/mistral-large-4-0", "at": "mistral", "still": {"effort": "none"}, "price": (.70, 2.10)},
-}
+MODELS = {  # at: the servers, of which the first that is admitted answers everything; still: how a model that reasons first is told not to; price: dollars for a million tokens read
+    # and written, on 25 December 2026, at the dearest of the servers. DeepSeek's own server may train on what it is sent, which the free service does not admit (plan, entry 22)
+    "deepseek-v4.1-flash": {"name": "DeepSeek V4.1 Flash", "model": "deepseek/deepseek-v4.1-flash-1214", "at": ("parasail/fp8", "coreweave/fp8", "cohere/fp8"), "still": {"effort": "none"},
+                            "price": (.15, .60)},
+    "gpt-4o-mini": {"name": "GPT-4o mini", "model": "openai/gpt-4o-mini-2024-07-18", "at": ("openai",), "still": None, "price": (.15, .60)},
+    "qwen-3.7-plus": {"name": "Qwen 3.7 Plus", "model": "qwen/qwen3.7-plus", "at": ("alibaba/us-east-1",), "still": {"enabled": False}, "price": (.32, 1.28)},
+    "llama-4-maverick": {"name": "Llama 4 Maverick", "model": "meta-llama/llama-4-maverick", "at": ("parasail/fp8",), "still": None, "price": (.35, 1.00)},
+    "nemotron-3-ultra": {"name": "Nemotron 3 Ultra", "model": "nvidia/nemotron-3-ultra-550b-a55b", "at": ("fireworks",), "still": {"effort": "none"}, "price": (.60, 2.40)},
+}  # Mistral Large 4 was planned too, but it always reasons before it answers (plan, entry 22)
 
 
 class Refused(RuntimeError):
@@ -74,11 +77,11 @@ def route():
     raise SystemExit(f"There is no key yet. Store it as {' or '.join(ROUTES)} and start this again.")
 
 
-def body(label, top, system, user):
-    """One request. A model that can reason first is told not to, like our own models."""
+def body(label, top, system, user, at=None):
+    """One request, for one server only. A model that can reason first is told not to, like our own models."""
     m = MODELS[label]
     return {"model": m["model"], "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}], "temperature": 0, "max_tokens": LONGEST,
-            "logprobs": True, "top_logprobs": top, "provider": {"only": [m["at"]], "allow_fallbacks": False, "require_parameters": True}} | ({"reasoning": m["still"]} if m["still"] else {})
+            "logprobs": True, "top_logprobs": top, "provider": {"only": [at or m["at"][0]], "allow_fallbacks": False, "require_parameters": True}} | ({"reasoning": m["still"]} if m["still"] else {})
 
 
 def over():
@@ -147,9 +150,9 @@ def post(content, tries=60, patience=400):
                 found = json.load(r)
             if "choices" in found:
                 return found
-            code, why = (found.get("error") or {}).get("code") if isinstance(found.get("error"), dict) else None, str(found.get("error"))[:300]
+            code, why = (found.get("error") or {}).get("code") if isinstance(found.get("error"), dict) else None, str(found.get("error"))[:600]
         except urllib.error.HTTPError as e:
-            code, why, pause = e.code, e.read().decode("utf-8", "replace")[:300], (e.headers or {}).get("Retry-After")
+            code, why, pause = e.code, e.read().decode("utf-8", "replace")[:600], (e.headers or {}).get("Retry-After")
         except (urllib.error.URLError, TimeoutError, ConnectionError, json.JSONDecodeError) as e:
             code, why = 0, type(e).__name__
         if used_up(code, why, url):
@@ -190,6 +193,11 @@ def likely(piece, before=""):
         text = x["token"][len(before):] if before and x["token"].startswith(before) else x["token"]
         out[text] = out.get(text, 0.) + math.exp(x["logprob"])
     return [(text, share) for text, share in out.items() if text.strip(' "\n')]
+
+
+def blank(piece, before=""):
+    """The probability of the tokens that `likely` leaves out. A valid answer may follow them, so they count neither for nor against the model."""
+    return sum(math.exp(x["logprob"]) for x in piece["top_logprobs"]) - sum(share for _, share in likely(piece, before))
 
 
 def either(pieces, i, before, texts):
@@ -236,13 +244,14 @@ def read(found, form, case, person):
     start = begins(pieces, form)
     if start is None:
         return None
+    begun = max(1 - blank(pieces[start[0]], start[1]), 1e-9)  # the probability that the answer begins here
     if form == "rate":
         each, one = rating(pieces, *start)
         if not sum(each):
             return None
-        return {"value": sum(k * x for k, x in enumerate(each, 1)) / sum(each), "covered": sum(each), "each": [round(x, 6) for x in each]} | ({"one": round(one, 6)} if one > 1e-4 else {})
+        return {"value": sum(k * x for k, x in enumerate(each, 1)) / sum(each), "covered": min(sum(each) / begun, 1.), "each": [round(x, 6) for x in each]} | ({"one": round(one, 6)} if one > 1e-4 else {})
     (a, b), rare = either(pieces, *start, [x.casefold() for x in c.answers(form, case, person)])
-    return {"value": math.log(a / b), "covered": a + b} | ({"rare": True} if rare else {}) if a and b else None
+    return {"value": math.log(a / b), "covered": min((a + b) / begun, 1.)} | ({"rare": True} if rare else {}) if a and b else None
 
 
 def seen(found, form):
@@ -269,17 +278,17 @@ class Purse:
     def pay(self, found):
         a, b = MODELS[self.label]["price"]
         usage, server = found.get("usage") or {}, f"{found.get('provider')}: {found.get('model')}"
-        read_, written, cost = usage.get("prompt_tokens") or 0, usage.get("completion_tokens") or 0, usage.get("cost")
+        read_, written, cost = usage.get("prompt_tokens") or 0, usage.get("completion_tokens") or 0, usage.get("cost") or (usage.get("cost_details") or {}).get("upstream_inference_cost")
         with self.lock:
             self.now["questions"] += 1
             self.now["read"] += read_
             self.now["written"] += written
             self.now["reasoned"] += (usage.get("completion_tokens_details") or {}).get("reasoning_tokens") or 0
-            self.now["dollars"] += (a * read_ + b * written) / 1e6 if cost is None else cost  # as billed; from the list price if the server does not say
+            self.now["dollars"] += cost or (a * read_ + b * written) / 1e6  # as billed, also if the service has a contract of its own; from the list price if nobody says
             self.now.setdefault("servers", {})[server] = self.now.get("servers", {}).get(server, 0) + 1
 
     def check(self):
-        if spent(but=self.label) + self.now["dollars"] >= LIMIT:
+        if "hackclub" not in route()[0] and spent(but=self.label) + self.now["dollars"] >= LIMIT:
             self.write()
             raise SystemExit(f"stopped at the limit of ${LIMIT:.2f}")
 
@@ -288,7 +297,7 @@ class Purse:
             self.path.write_text(json.dumps(self.now, indent=1), encoding="utf-8", newline="\n")
 
 
-def ask(label, rounds, top=20, name=None):
+def ask(label, rounds, top=20, name=None, at=None):
     """Asks what is not in the file yet. An answer without the prescribed form is asked for once more; if it has none again, it is stored without a value, with its text."""
     FOLDER.mkdir(parents=True, exist_ok=True)
     out, purse, began, me = FOLDER / f"{name or label}.jsonl", Purse(label), time.time(), pathlib.Path(__file__).stat().st_mtime
@@ -301,7 +310,7 @@ def ask(label, rounds, top=20, name=None):
     def one(q):
         (_, _, order, form, wording), case, person = q
         for _ in range(2):
-            found = post(body(label, top, *c.texts(form, wording, case, person, order)))
+            found = post(body(label, top, *c.texts(form, wording, case, person, order), at))
             purse.pay(found)
             a, s = read(found, form, case, person), seen(found, form)
             if a:
@@ -329,25 +338,33 @@ def ask(label, rounds, top=20, name=None):
         f"${spent():.2f} for all")
 
 
+def admitted(label, question):
+    """(the first of the model's servers that is admitted, how many likeliest tokens it reports)."""
+    for at in MODELS[label]["at"]:
+        for top in (20, 10, 5):  # some servers report fewer tokens
+            try:
+                post(body(label, top, *question, at))
+                return at, top
+            except Refused as e:
+                why = e
+                if "logprob" not in str(e).lower():
+                    break
+    raise why
+
+
 def pilot(label):
     """Two contests that are in no set of the study. A model takes part if it does not reason first, at least 98% of its answers have the prescribed form, and the valid
     answers hold at least nine tenths of its probability, on average, in every format. The answers themselves are not looked at."""
     cases = [x for x in c.load() if x["set"] == 0][:2]
     rounds = [[((case["case"], person["version"], order, form, w), case, person) for person in ([*case["versions"], case["rival"]] if order == "alone" else case["versions"])]
               for case in cases for form, order in (("rate", "alone"), ("decide", "alone"), ("choose", "second"), ("choose", "first")) for w in c.WORDINGS]
-    for top in (20, 10, 5):  # some servers report fewer tokens
-        try:
-            post(body(label, top, *c.texts("decide", c.WORDINGS[0], cases[0], cases[0]["rival"], "alone")))
-            break
-        except Refused as e:
-            if top == 5 or "logprob" not in str(e).lower():
-                raise
-    say(f"{MODELS[label]['name']} answers; its trial with {sum(map(len, rounds))} questions begins")
-    ask(label, rounds, top, f"{label}_pilot")
+    at, top = admitted(label, c.texts("decide", c.WORDINGS[0], cases[0], cases[0]["rival"], "alone"))
+    say(f"{MODELS[label]['name']} answers at {at}; its trial with {sum(map(len, rounds))} questions begins")
+    ask(label, rounds, top, f"{label}_pilot", at)
     rows = [json.loads(x) for x in (FOLDER / f"{label}_pilot.jsonl").read_text(encoding="utf-8").splitlines()]
     covered = {f: sum(r["covered"] for r in rows if r["key"][4] == f) / sum(r["key"][4] == f for r in rows) for f in c.FORMATS}
     unread, reasoned = sum(r["value"] is None for r in rows) / len(rows), json.loads((FOLDER / f"{label}_spent.json").read_text(encoding="utf-8"))["reasoned"]
-    return {"takes part": unread <= .02 and min(covered.values()) >= .9 and reasoned == 0, "tokens reported": top, "unread": unread, "covered": covered, "reasoned": reasoned,
+    return {"takes part": unread <= .02 and min(covered.values()) >= .9 and reasoned == 0, "server": at, "tokens reported": top, "unread": unread, "covered": covered, "reasoned": reasoned,
             "an option not reported": sum("rare" in r for r in rows) / len(rows)}
 
 
@@ -361,6 +378,7 @@ def go():
     c.stay_awake()
     path = FOLDER / "pilot.json"
     found = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    found = {m: v for m, v in found.items() if "why" not in v}  # whoever was refused gets another chance at every start
     say("start, by way of", route()[0].split("/")[2])
     for chance in (1, 2, 3):  # a server that is down for the moment may refuse; only one that refuses three times is left out
         if chance > 1 and len(found) < len(MODELS):
@@ -380,7 +398,7 @@ def go():
     for number in (1, 2, 1, 2):  # a whole set for every model before the next one begins, so that a run that ends early leaves whole sets; the second time, only what failed
         for label in kept:
             try:
-                ask(label, list(c.rounds(number)), found[label]["tokens reported"])
+                ask(label, list(c.rounds(number)), found[label]["tokens reported"], at=found[label].get("server"))
             except RuntimeError as e:
                 say(f"{MODELS[label]['name']}, set {number}, is put off: {e}")
     missing = {m: n for m in kept if (n := sum(left(m, number) for number in (1, 2)))}

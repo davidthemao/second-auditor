@@ -1,9 +1,9 @@
 # The plan of the experiment
 
-These are entries 13 to 21 of the project's dated plan, word for word. Entry 13 was written before the first question was asked, and all of them before any gap of the
+These are entries 13 to 22 of the project's dated plan, word for word. Entry 13 was written before the first question was asked, and all of them before any gap of the
 experiment was computed. Entries 1 to 12 are about earlier analyses of published decisions and mention other unpublished work. They will be added in February 2027.
 Until then this checksum fixes them: the complete plan, with these entries, is the file with SHA-256
-`c89ff71ffb9c1486f33e773b813d4c8da593a0440f4378cd7e42f35b2b0c4287`.
+`73ef5bb4c9d748199257a43b838455dc9780576c4b306198b4156f1c76f5a4e8`.
 
 # Amendment 13: recorded 25 December 2026 at 12:05 PM Eastern, before any question of the experiment was asked
 
@@ -391,3 +391,21 @@ probabilities of the next token. The server also draws one token at random, whic
 
 **What we changed.** The program sends such a prompt once more and takes the likeliest token in place of a draw. The probabilities are those from before the draw: for the nine prompts of the round that failed, they were equal to six decimals
 under four seeds and with the likeliest token. The log of the run counts these cases. When the run goes on, it asks the missing questions first. Everything else stays as it was.
+
+# Amendment 22: recorded 26 December 2026 at 4:24 PM Eastern, before any gap of the experiment was computed
+
+A correction of entry 20, written while GPT-4o mini, the first of the larger models, answers the first questions about set 1. No gap of the experiment has been computed or looked at, neither for the ten models nor for the larger ones.
+
+**What happened.** We reach the larger models through Hack Club AI, a free service for students that passes the questions on to OpenRouter. GPT-4o mini and Qwen 3.7 Plus passed their trials. The other two gave no answer. The service does not
+admit servers that may train on what they are sent, and DeepSeek's own server is one of those. Mistral Large 4 refused the request not to reason first. Its maker's documentation says that it always reasons, although the catalog from which we
+chose it says otherwise.
+
+**What we change.** DeepSeek V4.1 Flash also runs on other servers. The program takes the first of three that is admitted, in this order: Parasail, CoreWeave, Cohere. All three list the same version of the model with 8-bit weights and report the
+probabilities of the tokens. The server that is taken answers every question to this model. Mistral Large 4 takes no part, as the rule of entry 20 says. Two models take its place, from makers that are not yet among the larger ones: Llama 4
+Maverick of Meta, on Parasail's server, and Nemotron 3 Ultra of NVIDIA, on that of Fireworks. We chose them because their servers report the probabilities, because the first has no reasoning mode and that of the second can be switched off, and
+because both together cost about as much as Mistral Large 4 would have. No other model has been asked.
+
+**How the trial counts a space.** Some models write a space before a rating and some do not, and GPT-4o mini does both. Where it writes the number directly, up to 42% of the probability can belong to the space, which a valid answer may follow. The
+share that the valid answers must hold is therefore taken from the probability that the answer begins at this place. GPT-4o mini and Qwen 3.7 Plus passed by the old count as well. The probabilities that are compared stay the same.
+
+The questions, the rules for taking part, the end and what we report stay as in entry 20.

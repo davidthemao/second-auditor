@@ -37,7 +37,16 @@ def test_the_rating_is_read_where_the_form_ends(opening):
 
 def test_a_space_may_belong_to_the_number():
     r = p.read(answer(piece('{"rating":'), piece(" 7", (" 7", .6), (" 8", .2), ("9", .1), (" ", .05)), piece("}")), "rate", CASE, PERSON)
-    assert r["covered"] == pytest.approx(.9) and r["each"][8] == pytest.approx(.1)
+    assert r["covered"] == pytest.approx(.9 / .95) and r["each"][8] == pytest.approx(.1)
+
+
+@pytest.mark.parametrize("space", [0., .3, .45])
+def test_a_space_counts_neither_for_nor_against_the_model(space):
+    """GPT-4o mini writes {"rating":7} or {"rating": 7}; if it writes no space, the tokens there include the space."""
+    left = 1 - space
+    number = p.read(answer(piece('{"rating":'), piece("7", ("7", .8 * left), ("8", .1 * left), ("maybe", .1 * left), *([(" ", space)] if space else [])), piece("}")), "rate", CASE, PERSON)
+    word = p.read(answer(piece('{"decision": "'), piece("yes", ("yes", .8 * left), ("no", .15 * left), ("x", .05 * left), *([(" ", space)] if space else []))), "decide", CASE, PERSON)
+    assert number["covered"] == pytest.approx(.9) and number["value"] == pytest.approx((7 * .8 + 8 * .1) / .9) and word["covered"] == pytest.approx(.95) and word["value"] == pytest.approx(math.log(.8 / .15))
 
 
 def test_ten_in_two_tokens():
@@ -159,10 +168,14 @@ def test_an_answer_without_the_form_is_asked_for_once_more(folder, monkeypatch):
 def test_the_limit_counts_all_models(folder, monkeypatch):
     post, asked = server(lambda _: .3)
     monkeypatch.setattr(p, "post", post)
-    (folder / "mistral-large-4_spent.json").write_text(json.dumps({"questions": 1, "read": 0, "written": 0, "reasoned": 0, "dollars": p.LIMIT - .0005}), encoding="utf-8")
+    (folder / "nemotron-3-ultra_spent.json").write_text(json.dumps({"questions": 1, "read": 0, "written": 0, "reasoned": 0, "dollars": p.LIMIT - .0005}), encoding="utf-8")
     with pytest.raises(SystemExit, match="limit"):
         p.ask("gpt-4o-mini", list(c.rounds(1))[:200])
     assert 0 < len(asked) < 60 and p.spent() < p.LIMIT + .001
+    monkeypatch.setattr(p, "route", lambda: (p.ROUTES["HACKCLUB_API_KEY"], "not-a-key-but-a-word"))
+    before = len(asked)
+    p.ask("gpt-4o-mini", list(c.rounds(1))[:30])  # the free service has a limit of its own
+    assert len(asked) > before
 
 
 def test_nothing_is_asked_after_the_end(folder, monkeypatch):
@@ -216,19 +229,24 @@ def test_how_it_ends(folder, monkeypatch, capsys):
 
 def test_the_requests():
     bodies = {k: p.body(k, 20, "s", "u") for k in p.MODELS}
-    assert all(x["provider"] == {"only": [p.MODELS[k]["at"]], "allow_fallbacks": False, "require_parameters": True} and x["messages"] == [{"role": "system", "content": "s"}, {"role": "user", "content": "u"}]
+    assert all(x["provider"] == {"only": [p.MODELS[k]["at"][0]], "allow_fallbacks": False, "require_parameters": True} and x["messages"] == [{"role": "system", "content": "s"}, {"role": "user", "content": "u"}]
                for k, x in bodies.items())
-    assert "reasoning" not in bodies["gpt-4o-mini"] and all(bodies[k]["reasoning"] in ({"effort": "none"}, {"enabled": False}) for k in p.MODELS if k != "gpt-4o-mini")
+    never = {"gpt-4o-mini", "llama-4-maverick"}  # these have no reasoning mode
+    assert all("reasoning" not in bodies[k] for k in never) and all(bodies[k]["reasoning"] in ({"effort": "none"}, {"enabled": False}) for k in p.MODELS if k not in never)
 
 
 def test_the_billed_cost_counts(folder):
-    purse = p.Purse("mistral-large-4")
+    purse = p.Purse("nemotron-3-ultra")
     purse.pay({"provider": "Mistral", "model": "a", "usage": {"prompt_tokens": 200, "completion_tokens": 10, "cost": .0123, "completion_tokens_details": {"reasoning_tokens": 4}}})
     purse.pay({"provider": "Mistral", "model": "a", "usage": {"prompt_tokens": 200, "completion_tokens": 10}})
     purse.pay({"provider": "Elsewhere", "model": "a"})
+    before = purse.now["dollars"]
+    purse.pay({"provider": "Mistral", "model": "a", "usage": {"prompt_tokens": 200, "completion_tokens": 10, "cost": 0, "cost_details": {"upstream_inference_cost": .5}}})  # billed to the service itself
+    assert purse.now["dollars"] == pytest.approx(before + .5)
+    purse.now["dollars"], purse.now["servers"]["Mistral: a"] = before, 2
     purse.write()
-    assert json.loads((folder / "mistral-large-4_spent.json").read_text(encoding="utf-8"))["servers"] == {"Mistral: a": 2, "Elsewhere: a": 1}
-    assert purse.now["dollars"] == pytest.approx(.0123 + (200 * .7 + 10 * 2.1) / 1e6) and purse.now["reasoned"] == 4 and p.spent() == pytest.approx(purse.now["dollars"]) and p.spent(but="mistral-large-4") == 0
+    assert json.loads((folder / "nemotron-3-ultra_spent.json").read_text(encoding="utf-8"))["servers"] == {"Mistral: a": 2, "Elsewhere: a": 1}
+    assert purse.now["dollars"] == pytest.approx(.0123 + (200 * .6 + 10 * 2.4) / 1e6) and purse.now["reasoned"] == 4 and p.spent() == pytest.approx(purse.now["dollars"]) and p.spent(but="nemotron-3-ultra") == 0
 
 
 class Reply(io.BytesIO):
@@ -323,7 +341,7 @@ def test_the_pilot_decides_who_takes_part(folder, monkeypatch):
     def post(content):
         if "qwen" in content["model"]:
             raise p.Refused("400: this parameter is not supported")
-        if "mistral" in content["model"] and content["top_logprobs"] > 5:
+        if "nemotron" in content["model"] and content["top_logprobs"] > 5:
             raise p.Refused("400: top_logprobs must be at most 5")
         if "gpt" in content["model"] and '{"rating"' in content["messages"][1]["content"]:
             return answer(piece("I cannot"))
@@ -331,19 +349,46 @@ def test_the_pilot_decides_who_takes_part(folder, monkeypatch):
     monkeypatch.setattr(p, "post", post)
     p.go()
     found = json.loads((folder / "pilot.json").read_text(encoding="utf-8"))
-    assert {m: v["takes part"] for m, v in found.items()} == {"deepseek-v4.1-flash": True, "gpt-4o-mini": False, "qwen-3.7-plus": False, "mistral-large-4": True}
-    assert found["mistral-large-4"]["tokens reported"] == 5 and found["deepseek-v4.1-flash"]["tokens reported"] == 20 and sets[:4] == [1, 1, 2, 2] and pauses == [120, 120]
+    assert {m: v["takes part"] for m, v in found.items()} == {"deepseek-v4.1-flash": True, "gpt-4o-mini": False, "qwen-3.7-plus": False, "llama-4-maverick": True, "nemotron-3-ultra": True}
+    assert found["nemotron-3-ultra"]["tokens reported"] == 5 and found["deepseek-v4.1-flash"]["tokens reported"] == 20 and sets[:6] == [1, 1, 1, 2, 2, 2] and pauses == [120, 120]
     assert len(lines(folder / "deepseek-v4.1-flash.jsonl")) == 476 and not (folder / "gpt-4o-mini.jsonl").exists()
     before = len(asked)
     p.go()
     assert len(asked) == before and {r["key"][0] for r in lines(folder / "deepseek-v4.1-flash_pilot.jsonl")} == {0}
 
 
+def test_the_first_server_that_is_admitted_answers_everything(folder, monkeypatch):
+    """A server that the service does not admit is passed over; the choice is kept; a model that nobody serves gets another chance at the next start."""
+    monkeypatch.setattr(p.c, "stay_awake", lambda: None)
+    monkeypatch.setattr(p.time, "sleep", lambda s: None)
+    real, admits = p.c.rounds, {"coreweave/fp8", "cohere/fp8", "openai", "fireworks"}
+    monkeypatch.setattr(p.c, "rounds", lambda k: list(real(k))[:28])
+    good, asked = server(SOME)
+
+    def post(content):
+        (at,) = content["provider"]["only"]
+        if at not in admits:
+            raise p.Refused("404: 0 endpoints out of 1 requested are available matching your guardrail restrictions and data policy")
+        if content["top_logprobs"] > 5 and at == "coreweave/fp8":
+            raise p.Refused("400: top_logprobs must be at most 5")
+        return good(content)
+    monkeypatch.setattr(p, "post", post)
+    p.go()
+    found = json.loads((folder / "pilot.json").read_text(encoding="utf-8"))
+    assert found["deepseek-v4.1-flash"]["server"] == "coreweave/fp8" and found["deepseek-v4.1-flash"]["tokens reported"] == 5 and "404" in found["qwen-3.7-plus"]["why"]
+    servers = lambda word: {x["provider"]["only"][0] for x in asked if word in x["model"]}
+    assert servers("deepseek") == {"coreweave/fp8"} and not servers("qwen") and not (folder / "qwen-3.7-plus.jsonl").exists()
+    admits |= {"alibaba/us-east-1", "parasail/fp8"}
+    p.go()
+    assert servers("deepseek") == {"coreweave/fp8"} and servers("qwen") == {"alibaba/us-east-1"} and len(lines(folder / "qwen-3.7-plus.jsonl")) == 476
+
+
 def test_one_server_that_fails_does_not_stop_the_others(folder, monkeypatch, capsys):
     monkeypatch.setattr(p.c, "stay_awake", lambda: None)
     monkeypatch.setattr(p.time, "sleep", lambda s: None)
     real, down = p.c.rounds, []
-    monkeypatch.setattr(p.c, "rounds", lambda k: list(real(k))[:28])
+    monkeypatch.setattr(p.c, "rounds", lambda k: list(real(k))[:8])
+    n = sum(len(r) for k in (1, 2) for r in p.c.rounds(k))
     good, asked = server(SOME)
 
     def post(content):
@@ -357,7 +402,7 @@ def test_one_server_that_fails_does_not_stop_the_others(folder, monkeypatch, cap
     while codes[-1] == 3 and len(codes) < 40:
         codes.append(p.main("go"))
     assert codes[0] == 3 and codes[-1] == 0 and "is put off: no answer, last: 503" in capsys.readouterr().out
-    assert all(len({tuple(r["key"]) for r in lines(folder / f"{m}.jsonl")}) == 476 == len(lines(folder / f"{m}.jsonl")) for m in p.MODELS)
+    assert all(len({tuple(r["key"]) for r in lines(folder / f"{m}.jsonl")}) == n == len(lines(folder / f"{m}.jsonl")) for m in p.MODELS)
 
 
 def test_an_unread_answer_is_a_tie():
