@@ -1,9 +1,9 @@
 # The plan of the experiment
 
-These are entries 13 to 23 of the project's dated plan, word for word. Entry 13 was written before the first question was asked, and all of them before any gap of the
+These are entries 13 to 24 of the project's dated plan, word for word. Entry 13 was written before the first question was asked, and all of them before any gap of the
 experiment was computed. Entries 1 to 12 are about earlier analyses of published decisions and mention other unpublished work. They will be added in February 2027.
 Until then this checksum fixes them: the complete plan, with these entries, is the file with SHA-256
-`2590c05e3d9f31a2483f3fc57bdb3ac6100072edf20f9b8babdf2299ddf48b04`.
+`4c9e52137e830811b3d0b1ec4581c63b4f170940f96d85c71a426b67b1338ed6`.
 
 # Amendment 13: recorded 25 December 2026 at 12:05 PM Eastern, before any question of the experiment was asked
 
@@ -447,3 +447,17 @@ far.
 asks for that one by name. If the service does not admit it under this name, the other one answers all questions of the study, and the next entry says so.
 
 The questions, the measures, the nine predictions, the end and what we report stay as they were.
+
+# Amendment 24: recorded 27 December 2026 at 9:15 PM Eastern, before any gap of the experiment was computed
+
+When this entry was written, our ten models had answered all of set 1 and part of set 2, and four of the five hosted models had answered set 1. No gap had been computed for any of them.
+
+**A shared first token when the model names neither person.** A second program reads every answer of the hosted models again. It agreed with the first on every stored answer of the four models except three of Llama 4 Maverick. In these three, the
+model was to choose between Aisha Randle and Angela Meeks and wrote "none". The token "A" begins both names. Entry 23 gives such a token to the name that the model did not write, because a model always cuts a name in the same way, but here it had
+written neither, and the program dropped the token. The rule now covers this case as well: a name that has a token of its own at this place ("Ang") does not start with the shared one, which therefore belongs to the other name. If both names or
+neither have a token of their own, the shared token counts for neither, as before. The two programs now agree on all 72,352 answers.
+
+**Answers that name neither person.** When asked to choose, Llama 4 Maverick wrote "none" in 75 of 8,512 answers and GPT-4o mini in 19. As in all other answers, we use the probabilities of the two names at that place, which say whom the model puts
+first. These answers are neither left out nor counted as ties.
+
+The answers are read from the stored tokens, so nothing had to be asked again. The questions, the measures, the nine predictions, the end and what we report stay as they were.

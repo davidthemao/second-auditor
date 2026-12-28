@@ -254,11 +254,12 @@ def blank(piece, before=""):
 
 def either(pieces, i, before, texts):
     """The probabilities of two texts. A token that begins both is followed to the next place if the model wrote it. One that it did not write is how the other text starts, the one
-    that the model did not write, because a model always cuts a name in the same way (plan, entry 23). Which one that is shows at the place where the two part."""
+    that the model did not write, because a model always cuts a name in the same way (plan, entry 23). Which one that is shows at the place where the two part.
+    If the model wrote neither name, it shows in the other likely tokens: a name that has a token of its own there does not start with the shared one (plan, entry 24)."""
     out, weight, rare, first, open_ = [0., 0.], 1., False, i, 0.
     adds = lambda text: (text.lstrip(' "\n') if i == first else text).casefold()  # later on, a space belongs to the name
     while i < len(pieces):
-        written, step = pieces[i]["token"][len(before):], None
+        written, step, own = pieces[i]["token"][len(before):], None, [False, False]
         for text, share in likely(pieces[i], before):
             fits = [x.startswith(adds(text)) for x in texts]
             if all(fits) and adds(text) == adds(written):  # also with a space before it or in capitals
@@ -267,9 +268,12 @@ def either(pieces, i, before, texts):
                 open_ += weight * share
             elif any(fits):
                 out[fits.index(True)] += weight * share
+                own[fits.index(True)] = True
         fits = [bool(adds(written)) and x.startswith(adds(written)) for x in texts]
         if sum(fits) == 1:
             out[fits.index(False)] += open_
+        elif not any(fits) and own[0] != own[1]:
+            out[own.index(False)] += open_
         if not step:
             break
         texts, weight, before, i = [x[len(step[0]):] for x in texts], weight * step[1], "", i + 1

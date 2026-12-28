@@ -38,6 +38,7 @@ Ten entries came after the run had begun, each before any gap was computed.
 | 21 | Corrects the program that asks the questions, after one request came back without probabilities. It changes no answer, measure or prediction |
 | 22 | Moves one of the larger models to another server, and replaces another, which always reasons before it answers, by two models that need not |
 | 23 | Corrects how the larger models' answers are read when two names begin with the same token; all of them are read again from the stored tokens. It also says what happens to equal, missing and refused answers |
+| 24 | Extends the rule of entry 23 to answers that name neither person, which changes three answers of one larger model, and says how such answers are counted |
 
 ## Files
 

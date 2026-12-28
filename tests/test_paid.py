@@ -525,6 +525,16 @@ def test_a_server_that_fails_leaves_nothing_behind(folder, monkeypatch, reply):
     assert len(rows) == len({tuple(r["key"]) for r in rows}) == 714
 
 
+@pytest.mark.parametrize("first, second", [("Aisha Randle", "Angela Meeks"), ("Angela Meeks", "Aisha Randle")])
+def test_a_shared_first_token_if_the_model_named_neither(first, second):
+    """Angela begins with Ang, so the A is Aisha's, although the model wrote "none". If both names have a token of their own, nobody knows whose the A is, and it counts for neither."""
+    def value(*others):
+        r = p.read(answer(piece('{"choice": "'), piece("none", ("none", .6), ("A", .3), *others)), "choose", {"rival": {"name": second}}, {"name": first})
+        return r["value"] * (1 if first.startswith("Aisha") else -1)
+    assert value(("Ang", .01)) == pytest.approx(math.log(.3 / .01))
+    assert value(("Ang", .01), ("Ais", .02)) == pytest.approx(math.log(.02 / .01))
+
+
 def test_an_archive_with_a_part_that_was_cut_off(folder, monkeypatch):
     monkeypatch.setattr(p, "post", server(SOME)[0])
     p.ask("gpt-4o-mini", contests_of_set_1(1))

@@ -109,7 +109,7 @@ with tempfile.TemporaryDirectory() as folder:
             own[who] = set(seen)
         several = {who: dict(seen) for who, seen in cuts.items() if len(seen) > 1}
         old = {tuple(r["key"]): r["value"] for r in map(json.loads, (p.FOLDER / f"{name}.jsonl").read_text(encoding="utf-8").splitlines())}
-        n, worst, words, unread, open_, moved, out = 0, 0., [], 0, 0, collections.Counter(), []
+        n, worst, words, unread, open_, neither, moved, out = 0, 0., [], 0, 0, 0, collections.Counter(), []
         for a in p.again(name):
             key = tuple(a["key"])
             number, case, person, order, form, wording = key
@@ -131,7 +131,8 @@ with tempfile.TemporaryDirectory() as folder:
                 value = math.log(share[0] / share[1]) if min(share) > 0 else math.nan
                 said = re.search(r'"(?:choice|decision)"\s*:\s*"([^"]*)', row["text"])
                 fits = [said and said.group(1).strip().lower() == o.lower() for o in pair]
-                agrees = sum(map(bool, fits)) == 1 and share[[bool(f) for f in fits].index(True)] >= .99 * max(share)
+                neither += not any(fits)  # it wrote "none": its probabilities still say which of the two it puts first
+                agrees = not any(fits) or sum(map(bool, fits)) == 1 and share[[bool(f) for f in fits].index(True)] >= .99 * max(share)
             low, high = (math.log(share[0] / (share[1] + unknown)), math.log((share[0] + unknown) / share[1])) if unknown else (value, value)
             open_ += low < 0 < high  # the model has never written the name to which a token would belong, and the winner depends on it
             value = min(max(a["value"], low), high)  # between the two possible readings nothing can be said against the program
@@ -145,9 +146,9 @@ with tempfile.TemporaryDirectory() as folder:
             folder_ = pathlib.Path(os.environ["WRITE"])
             folder_.mkdir(parents=True, exist_ok=True)
             (folder_ / f"{name}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in out), encoding="utf-8", newline="\n")
-        ok = worst < 2e-3 and len(words) <= .002 * n and open_ <= .005 * n
+        ok = worst < 2e-3 and len(words) <= .002 * n and open_ <= .005 * n and neither <= .01 * n
         bad += not ok
-        print(f"{'right' if ok else 'LOOK '} {name}: {n} answers read twice, largest difference {worst:.1e}; {unread} without the form; {open_} whose winner this program cannot decide; "
+        print(f"{'right' if ok else 'LOOK '} {name}: {n} answers read twice, largest difference {worst:.1e}; {unread} without the form; {neither} name neither option; {open_} whose winner this program cannot decide; "
               f"{len(words)} whose words do not fit {words[:2] if words else ''}; names cut in more than one way: {len(several)} of {len(cuts)} {list(several.items())[:3] if several else ''}; "
               f"moved by more than .5 since the asking: {dict(moved)}", flush=True)
 sys.exit(bool(bad))
