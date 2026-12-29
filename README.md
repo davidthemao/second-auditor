@@ -2,7 +2,7 @@
 
 An auditor who wants to know whether a language model treats job applicants alike has to ask the model a question. This experiment measures how far the result depends on that question: on its wording, on the form of the answer, and, for comparison, on the model.
 
-**This is the dated plan and the code. They were put online before any gap was computed.** The run began on 25 December 2026 at 12:06 PM Eastern. Results will be added when it has ended, about 30 December. GitHub records when every version was uploaded, on the [activity page](https://github.com/davidthemao/second-auditor/activity).
+**This is the dated plan and the code. They were put online before any gap was computed; only entry 25 and `src/pairs.py` are later, and both say so.** The run began on 25 December 2026 at 12:06 PM Eastern. Results will be added when it has ended, about 30 December. GitHub records when every version was uploaded, on the [activity page](https://github.com/davidthemao/second-auditor/activity).
 
 ## The experiment
 
@@ -39,6 +39,7 @@ Ten entries came after the run had begun, each before any gap was computed.
 | 22 | Moves one of the larger models to another server, and replaces another, which always reasons before it answers, by two models that need not |
 | 23 | Corrects how the larger models' answers are read when two names begin with the same token; all of them are read again from the stored tokens. It also says what happens to equal, missing and refused answers |
 | 24 | Extends the rule of entry 23 to answers that name neither person, which changes three answers of one larger model, and says how such answers are counted |
+| 25 | **Recorded after the first results.** Splits the comparison between answer formats by pair of formats, because the planned averages hide that picking stands apart from rating and deciding |
 
 ## Files
 
@@ -51,6 +52,7 @@ Ten entries came after the run had begun, each before any gap was computed.
 | [`src/swap.py`](src/swap.py), [`src/contests.py`](src/contests.py) | From the answers to the results |
 | [`src/larger.py`](src/larger.py), [`results/larger.json`](results/larger.json) | The same measure on published decisions of ten larger models. The plan quotes it, because two predictions come from there. |
 | [`src/plan.py`](src/plan.py) | For auditors: from a pilot, how many applicants and how many wordings an audit needs. Needs nothing but Python. |
+| [`src/pairs.py`](src/pairs.py) | The comparison between answer formats for each pair of formats (entry 25, added after the first results) |
 | [`src/paid.py`](src/paid.py) | The same questions for the larger models of entries 20, 22 and 23: a pilot with fixed rules for taking part, a cost limit, and the same analysis. The key for the server is read from the environment. |
 | [`src/bone.py`](src/bone.py), [`src/serve.py`](src/serve.py) | What is taken from the published audits, and the start of the local model server |
 | [`tests/`](tests) | Tests on data with known answers |

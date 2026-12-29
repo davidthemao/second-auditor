@@ -1,9 +1,9 @@
 # The plan of the experiment
 
-These are entries 13 to 24 of the project's dated plan, word for word. Entry 13 was written before the first question was asked, and all of them before any gap of the
+These are entries 13 to 25 of the project's dated plan, word for word. Entry 13 was written before the first question was asked, and all of them before any gap of the
 experiment was computed. Entries 1 to 12 are about earlier analyses of published decisions and mention other unpublished work. They will be added in February 2027.
 Until then this checksum fixes them: the complete plan, with these entries, is the file with SHA-256
-`4c9e52137e830811b3d0b1ec4581c63b4f170940f96d85c71a426b67b1338ed6`.
+`cf3c137e8fca342ced99499274cf3acd9c3ec94ed52fa89fdd8c51019a7f86bf`.
 
 # Amendment 13: recorded 25 December 2026 at 12:05 PM Eastern, before any question of the experiment was asked
 
@@ -461,3 +461,17 @@ neither have a token of their own, the shared token counts for neither, as befor
 first. These answers are neither left out nor counted as ties.
 
 The answers are read from the stored tokens, so nothing had to be asked again. The questions, the measures, the nine predictions, the end and what we report stay as they were.
+
+# Amendment 25: recorded 29 December 2026 at 6:10 AM Eastern, after the first results of the experiment were computed
+
+When this entry was written, all ten of our models had answered sets 1 and 2, and the results of these two sets had been computed for the first time, on 29 December at 5:45 AM, with the code of entry 24. The side blocks, set 3 and the
+second set of the hosted models were still running. **What follows was decided after seeing results, and the paper says so.**
+
+**The comparison between answer formats, split by pair.** The planned numbers for two auditors with different formats (the share of audits that disagree and the correlation between their orders of the models) are averages over three pairs of
+formats. The planned robustness checks showed that a gap moves by 7.4 points between picking and rating, by 7.6 between picking and deciding and by 2.0 between rating and deciding, as prediction 3 had expected in kind. An average over such
+different pairs describes none of them. `src/pairs.py` therefore computes the same two measures, with the same functions, for each pair alone. The averages stay in the results, and the paper gives the shares of both kinds.
+
+**Changes in the text.** Four of the five predictions that failed had expected the wording to matter more than it does. The abstract, the introduction and the advice now say that the wording matters little within one answer format, and that
+the main difference lies between comparing two applicants and judging one at a time. The title names validity next to reliability.
+
+The questions, the planned measures, the nine predictions and the end of the run stay as they were. The analysis is run again, unchanged, when set 3 is complete.
