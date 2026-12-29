@@ -103,7 +103,7 @@ def gaps(x, scale=100.):
 
 def margin(edge):
     """The gap without winners: the difference of the edges in standard deviations of the edge of that model and question, as points."""
-    return gaps(edge / edge.std((-2, -1), keepdims=True), UNIT)
+    return gaps(edge / np.maximum(edge.std((-2, -1), keepdims=True), 1e-12), UNIT)  # nobody has an edge if a model says the same about everybody
 
 
 def size(d, jobs, draws):

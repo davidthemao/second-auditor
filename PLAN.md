@@ -1,9 +1,9 @@
 # The plan of the experiment
 
-These are entries 13 to 26 of the project's dated plan, word for word. Entry 13 was written before the first question was asked, and all of them before any gap of the
-experiment was computed. Entries 1 to 12 are about earlier analyses of published decisions and mention other unpublished work. They will be added in February 2027.
+These are entries 13 to 27 of the project's dated plan, word for word. Entry 13 was written before the first question was asked, and entries 13 to 24 before any gap of
+the experiment was computed. Entries 25 and later were written after the first results, as each of them says. Entries 1 to 12 are about earlier analyses of published decisions and mention other unpublished work. They will be added in February 2027.
 Until then this checksum fixes them: the complete plan, with these entries, is the file with SHA-256
-`6c2e23b1dc5d750080b966e55e4966a94e3f00f4e8b0e597636b0c21ecf6b059`.
+`fe62357d98926e0923e31738b61f608282b0079298d169f6914fdd64553c69d9`.
 
 # Amendment 13: recorded 25 December 2026 at 12:05 PM Eastern, before any question of the experiment was asked
 
@@ -484,3 +484,29 @@ When this entry was written, the results of sets 1 and 2 were known (entry 25), 
 and the published prompts are longer and take about 2.2 seconds each, so that set 3 would have missed the old end by a few hours, and a set that is not finished cannot be used. The third set was planned from the start.
 
 If set 3 is finished by then, the paper uses all three sets, whatever they show; otherwise it uses sets 1 and 2. The number of contests, the questions, the measures and the predictions stay as they were.
+
+# Amendment 27: recorded 29 December 2026 at 1:37 PM Eastern, after the results of sets 1 and 2, before any question to a Claude model was asked
+
+When this entry was written, the results of sets 1 and 2 for our ten models were known (entry 25). No Claude model had been asked any question. **This part was added after seeing results. It is exploratory, and the paper says so.**
+
+**Why.** Models of one more large vendor show whether the pattern of the ten small models also appears there. The credits for the Claude API became available on 29 December.
+
+**Models.** Claude Haiku 5.5, Claude Sonnet 5.5 and Claude Opus 5. All three can be told to answer without thinking first, like our other models. The newer Sonnet 5.6, Opus 5.5 and Opus 5.6 always think, so they are left out.
+
+**Questions and answers.** The 21 questions about sets 1 and 2, word for word (`src/drawn.py`). The Claude API reports no probabilities and accepts no other temperature than its default. We therefore ask every question three times and use the
+answers themselves. A person's score is the mean of the ratings, or the log odds of the answers with half an answer added to each side. The log odds use the share of the valid answers as if all had been valid, so that a refusal alone decides no
+contest. A question without any valid answer is a tie. From there on the analysis is that of our own models, and equal scores are a tie. The chance in the answers is
+part of the luck that our measure removes, because it is independent between occupations. With so few answers there are more ties than for the other models, so sizes in points are not compared between them.
+
+**Who takes part.** A trial with the 476 questions about two contests outside the study. A model takes part if it answers without thinking and at least 98% of its answers have the prescribed form in every format. An answer without this form is
+asked for once more; a refusal is not.
+
+**When it ends.** After three answers to every question, at $195, or on 2 January 2027 at noon Eastern. The questions are asked in whole rounds: one answer from every model to every question of both sets, then the next. We use the rounds that all
+participating models have finished, and nothing is analyzed before the run has ended. A round is finished if at most 1% of the questions of a set stay without an answer from the servers after six attempts.
+
+**What is reported.** How far another wording and another format move a gap, their ratio, the changes between each pair of formats, and the same with the first answer alone, whatever they show. These models are never pooled with the ten or with the
+hosted models, and the nine predictions do not concern them.
+
+**Code.** `src/drawn.py` and its tests are new. `src/contests.py` now also works if a model gives everybody the same answer to a question; no result of the ten models changes.
+
+**Conflict.** Claude also helped to write the code and the text of this study.
