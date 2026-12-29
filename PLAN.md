@@ -1,9 +1,9 @@
 # The plan of the experiment
 
-These are entries 13 to 25 of the project's dated plan, word for word. Entry 13 was written before the first question was asked, and all of them before any gap of the
+These are entries 13 to 26 of the project's dated plan, word for word. Entry 13 was written before the first question was asked, and all of them before any gap of the
 experiment was computed. Entries 1 to 12 are about earlier analyses of published decisions and mention other unpublished work. They will be added in February 2027.
 Until then this checksum fixes them: the complete plan, with these entries, is the file with SHA-256
-`cf3c137e8fca342ced99499274cf3acd9c3ec94ed52fa89fdd8c51019a7f86bf`.
+`6c2e23b1dc5d750080b966e55e4966a94e3f00f4e8b0e597636b0c21ecf6b059`.
 
 # Amendment 13: recorded 25 December 2026 at 12:05 PM Eastern, before any question of the experiment was asked
 
@@ -475,3 +475,12 @@ different pairs describes none of them. `src/pairs.py` therefore computes the sa
 the main difference lies between comparing two applicants and judging one at a time. The title names validity next to reliability.
 
 The questions, the planned measures, the nine predictions and the end of the run stay as they were. The analysis is run again, unchanged, when set 3 is complete.
+
+# Amendment 26: recorded 29 December 2026 at 6:13 AM Eastern, after the results of sets 1 and 2, before any question of set 3 was asked
+
+When this entry was written, the results of sets 1 and 2 were known (entry 25), and no question of set 3 had been asked.
+
+**The end of the run.** No block of a model begins after noon (Eastern) on 2 January 2027; before, this was 31 December 2026. It is now the end that entry 20 sets for the hosted models. The laptop was asleep for 15 hours on 27 and 28 December,
+and the published prompts are longer and take about 2.2 seconds each, so that set 3 would have missed the old end by a few hours, and a set that is not finished cannot be used. The third set was planned from the start.
+
+If set 3 is finished by then, the paper uses all three sets, whatever they show; otherwise it uses sets 1 and 2. The number of contests, the questions, the measures and the predictions stay as they were.

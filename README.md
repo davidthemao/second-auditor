@@ -2,7 +2,7 @@
 
 An auditor who wants to know whether a language model treats job applicants alike has to ask the model a question. This experiment measures how far the result depends on that question: on its wording, on the form of the answer, and, for comparison, on the model.
 
-**This is the dated plan and the code. They were put online before any gap was computed; only entry 25 and `src/pairs.py` are later, and both say so.** The run began on 25 December 2026 at 12:06 PM Eastern. Results will be added when it has ended, about 30 December. GitHub records when every version was uploaded, on the [activity page](https://github.com/davidthemao/second-auditor/activity).
+**This is the dated plan and the code. They were put online before any gap was computed; only entries 25 and 26 and `src/pairs.py` are later, and all say so.** The run began on 25 December 2026 at 12:06 PM Eastern. Results will be added when it has ended, about 30 December. GitHub records when every version was uploaded, on the [activity page](https://github.com/davidthemao/second-auditor/activity).
 
 ## The experiment
 
@@ -40,6 +40,7 @@ Ten entries came after the run had begun, each before any gap was computed.
 | 23 | Corrects how the larger models' answers are read when two names begin with the same token; all of them are read again from the stored tokens. It also says what happens to equal, missing and refused answers |
 | 24 | Extends the rule of entry 23 to answers that name neither person, which changes three answers of one larger model, and says how such answers are counted |
 | 25 | **Recorded after the first results.** Splits the comparison between answer formats by pair of formats, because the planned averages hide that picking stands apart from rating and deciding |
+| 26 | Recorded after the results of sets 1 and 2 and before set 3 began: the run may go on until 2 January 2027, noon Eastern, so that the planned third set can be finished |
 
 ## Files
 

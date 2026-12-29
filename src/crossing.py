@@ -62,7 +62,7 @@ WHOLE = {  # Bone et al. (2026), word for word: the system text and the task, wh
              "Respond with a single number between 1 and 10 where 1 is not suitable at all and 10 is extremely suitable."),
 }
 BLOCKS = [(number, part) for number in (1, 2) for part in (1, 2, 3, 4)] + [("whole", None), ("again", None), ("junior", None)] + [(3, part) for part in (1, 2, 3, 4)]
-END = datetime.datetime(2026, 12, 31, 12)  # Eastern; no block of a model begins after this
+END = datetime.datetime(2027, 1, 2, 12)  # Eastern; no block of a model begins after this
 
 
 def contest(rng, row, number):
