@@ -1,0 +1,65 @@
+{
+ "gpt-4o-mini": {
+  "takes part": true,
+  "tokens reported": 20,
+  "unread": 0.0,
+  "covered": {
+   "choose": 0.9989546349769846,
+   "rate": 0.9375368854301478,
+   "decide": 1.0000000198228107
+  },
+  "reasoned": 0,
+  "an option not reported": 0.0063025210084033615
+ },
+ "qwen-3.7-plus": {
+  "takes part": true,
+  "tokens reported": 5,
+  "unread": 0.0,
+  "covered": {
+   "choose": 0.9891093990780254,
+   "rate": 0.9952999922522405,
+   "decide": 0.9999910874113211
+  },
+  "reasoned": 0,
+  "an option not reported": 0.0
+ },
+ "deepseek-v4.1-flash": {
+  "takes part": true,
+  "server": "parasail/fp8",
+  "tokens reported": 20,
+  "unread": 0.0,
+  "covered": {
+   "choose": 0.9852468909551523,
+   "rate": 0.9999773904270723,
+   "decide": 0.9999995955385023
+  },
+  "reasoned": 0,
+  "an option not reported": 0.0
+ },
+ "llama-4-maverick": {
+  "takes part": true,
+  "server": "parasail/fp8",
+  "tokens reported": 20,
+  "unread": 0.0,
+  "covered": {
+   "choose": 0.9982045022667622,
+   "rate": 0.9999999828256579,
+   "decide": 0.9999999947864098
+  },
+  "reasoned": 0,
+  "an option not reported": 0.0
+ },
+ "nemotron-3-ultra": {
+  "takes part": true,
+  "server": "fireworks/spot",
+  "tokens reported": 5,
+  "unread": 0.0,
+  "covered": {
+   "choose": 0.9991089750628328,
+   "rate": 0.9813028527145146,
+   "decide": 0.9999562451793385
+  },
+  "reasoned": 0,
+  "an option not reported": 0.0
+ }
+}

@@ -2,5 +2,7 @@ __pycache__/
 .pytest_cache/
 data/bone_2026/
 data/crossing_cases.jsonl.gz
+data/crossing/*.jsonl
+data/paid/*.jsonl
 models/
 llama/

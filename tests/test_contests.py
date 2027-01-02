@@ -72,6 +72,29 @@ def test_another_auditors_whole_prompt(tmp_path):
     assert r["whole prompt"]["value"] == pytest.approx((one ** 2 / 4 / 3) ** .5, rel=.25) and r["read"] == {"a": 1., "b": 1.}  # one of four audits, one of three comparisons
 
 
+def test_two_auditors_with_whole_prompts_of_their_own():
+    """Counted about other contests and computed from the change: 5% if their prompts do nothing, and as often as a shift of 6 points against the luck of these contests makes two audits differ."""
+    rng = np.random.default_rng(11)
+    formats, contests = [0, 1], [{"job": j, "set": s, "case": [s, j]} for s in (1, 2, 3) for j in range(76)]
+    value = np.empty((60, len(COLUMNS), 228))
+    strength, rival = rng.standard_normal((60, 3, 228, 8)), rng.standard_normal((60, 3, 228))  # every format and model sees other applicants, so that the sixty models are sixty studies
+    for j, (who, order, form, q) in enumerate(COLUMNS):
+        f = c.FORMATS.index(form)
+        value[:, j] = rival[:, f] if who == "rival" else strength[:, f, :, bone.GROUPS.index(who)] - (rival[:, f] if form == "choose" else 0)
+    first = {g: z[:, formats][..., :76] for g, z in t.gaps(t.won(t.edges(value, COLUMNS)[0])).items()}
+    jobs, ours = np.arange(76), (value, np.ones_like(value), COLUMNS, contests)
+    same = t.two_prompts(ours, formats, {g: z[:, :, 0] for g, z in first.items()}, first, jobs, 50)["disagree"]
+    assert all(.01 <= v <= .1 for v in same["counted"].values()) and same["computed shares"][76]["value"] == pytest.approx(.05, abs=.01)
+    far = t.two_prompts(ours, formats, {g: z[:, :, 0] + 6 for g, z in first.items()}, first, jobs, 50)["disagree"]
+    error = np.mean([z[:, 0].std(-1, ddof=1).mean() for z in first.values()]) * (2 / 76) ** .5
+    assert np.mean(list(far["counted"].values())) == pytest.approx(t.expected(6, error), abs=.06) and far["computed shares"][76]["value"] == pytest.approx(t.expected(6, error), abs=.05)
+    assert far["computed shares"][19]["value"] < far["computed shares"][76]["value"] < far["computed shares"][304]["value"]
+    stays, drawn = 6 / 7 ** .5, (error ** 2 + 36 * 6 / 7 / 76) ** .5  # seven prompts for each auditor: a seventh of the squared change stays, the rest becomes luck
+    assert far["two lists"][76]["value"] == pytest.approx(t.expected(stays, drawn), abs=.02) and far["computed shares"][76]["value"] > far["two lists"][76]["value"] > same["two lists"][76]["value"] == pytest.approx(.05, abs=.01)
+    shift = t.two_prompts((value[..., :76], np.ones_like(value[..., :76]), COLUMNS, contests[:76]), formats, {g: z[:, :, 0] for g, z in first.items()}, first, jobs, 50)
+    assert shift["disagree"]["counted"] == {}  # one set only: nobody else's applicants to count with
+
+
 def made_up(effect, wording=0., noise=0., models=3, seed=1, place=2.):
     """Values for every column: the strength of the applicant, minus `effect` for the older versions, plus a change of that effect by question."""
     rng = np.random.default_rng(seed)
@@ -90,6 +113,24 @@ def test_a_tie_is_half_a_win(monkeypatch):
     assert t.TIE == 0 and t.won(edge).tolist() == [0, 0, .5, 1, 1]
     monkeypatch.setattr(t, "TIE", .01)
     assert t.won(edge).tolist() == [0, .5, .5, .5, 1]
+
+
+def test_the_ties_are_counted_for_each_format_with_the_same_tolerance(monkeypatch):
+    """Ratings in whole numbers make ties, and a tolerance makes more of them; log odds make none."""
+    value, _ = made_up(.5, wording=.1, noise=.3)
+    rated = np.array([k[2] == "rate" for k in COLUMNS])
+    value[:, rated] = np.round(value[:, rated])
+    edge = t.edges(value, COLUMNS)[0]
+    ties = (edge[:, 1] == 0).mean()
+    assert .2 < ties < .6
+    r = t.results(value, np.ones_like(value), COLUMNS, TWO, ["a", "b", "c"], draws=20, divisions=2)
+    assert list(r["ties by format"]) == list(c.FORMATS) and r["ties by format"]["rate"] == pytest.approx(ties) and r["ties by format"]["choose"] == r["ties by format"]["decide"] == 0 and r["ties"] == pytest.approx(ties / 3)
+    monkeypatch.setattr(t, "TIE", .3)
+    wide = t.results(value, np.ones_like(value), COLUMNS, TWO, ["a", "b", "c"], draws=20, divisions=2)["ties by format"]
+    assert wide["rate"] == pytest.approx(ties) and wide["choose"] == pytest.approx((np.abs(edge[:, 0]) <= .3).mean()) and wide["choose"] > .05
+    for k, n in r["vacancies by set"].items():
+        assert sum(n.values()) == 76 and n["junior"] == sum(c.level(q["vacancy"]) == "junior" for q in TWO if str(q["set"]) == k)
+    assert list(r["vacancies by set"]) == ["1", "2"]
 
 
 def test_the_gap_is_the_same_in_every_format():
@@ -113,6 +154,8 @@ def test_impact_ratio_and_verdicts():
     sets = np.repeat([1, 2], 100)
     v = t.verdicts(x, [sets, sets])[t.AGE]
     assert v["below"] == [0, 1] and np.min(v["ratio"]) == pytest.approx(.76) and v["disagree"]["applicants"] == 0
+    assert v["one set below, by format"] == pytest.approx([1 / 14, 0, 0]) and np.mean(v["one set below, by format"]) == pytest.approx(np.mean(v["one set below"]))  # 1 of the 14 audits that pick
+    assert np.allclose(v["one set below, by model and format"], [[0, 0, 0], [1 / 7, 0, 0]])
     assert v["disagree"]["wording"] == pytest.approx(6 / (2 * 3 * 21)) and v["disagree"]["format"] == pytest.approx(2 / (2 * 7 * 3)) and v["disagree"]["model"] == pytest.approx(1 / 21)
     assert all(v["disagree"][f"{k} and applicants"] == pytest.approx(v["disagree"][k]) for k in t.KINDS)  # both sets show the same
     x[1, 0, 0, 100:112, :] = 1.  # now in the first set only

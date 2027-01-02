@@ -1,0 +1,10 @@
+{
+ "questions": 36652,
+ "read": 7329462,
+ "written": 255968,
+ "reasoned": 0,
+ "dollars": 1.216268999999945,
+ "servers": {
+  "OpenAI: openai/gpt-4o-mini-2024-07-18": 36652
+ }
+}

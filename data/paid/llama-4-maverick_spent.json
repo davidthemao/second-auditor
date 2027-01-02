@@ -1,0 +1,10 @@
+{
+ "questions": 36652,
+ "read": 7521486,
+ "written": 304691,
+ "reasoned": 0,
+ "dollars": 2.027246299999996,
+ "servers": {
+  "Parasail: meta-llama/llama-4-maverick": 36652
+ }
+}

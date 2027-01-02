@@ -1,0 +1,47 @@
+{
+ "haiku-5.5": {
+  "takes part": true,
+  "valid": {
+   "choose": 1.0,
+   "rate": 1.0,
+   "decide": 1.0
+  },
+  "thought": 0,
+  "refused": 0,
+  "tokens": [
+   373.10084033613447,
+   13.974789915966387
+  ],
+  "dollars for a full answer": 0.8413154400000001
+ },
+ "sonnet-5.5": {
+  "takes part": true,
+  "valid": {
+   "choose": 1.0,
+   "rate": 1.0,
+   "decide": 1.0
+  },
+  "thought": 0,
+  "refused": 0,
+  "tokens": [
+   373.10084033613447,
+   13.842436974789916
+  ],
+  "dollars for a full answer": 16.801171800000002
+ },
+ "opus-5": {
+  "takes part": true,
+  "valid": {
+   "choose": 1.0,
+   "rate": 1.0,
+   "decide": 1.0
+  },
+  "thought": 0,
+  "refused": 0,
+  "tokens": [
+   372.10084033613447,
+   13.823529411764707
+  ],
+  "dollars for a full answer": 41.89899
+ }
+}

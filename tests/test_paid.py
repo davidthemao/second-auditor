@@ -86,8 +86,14 @@ def test_a_beginning_that_two_names_share(person, rival, sign):
     assert wrote_tyrone["value"] == pytest.approx(sign * math.log(.7 / .3)) and wrote_tyrone["covered"] == pytest.approx(1)
     spelled = p.read(answer(piece('{"choice": "'), piece("T", ("T", .6), (" T", .06), ("t", .04), ("Thomas", .3)), piece("yr", ("yr", 1.)), piece("one")), *asked)
     assert spelled["value"] == pytest.approx(sign * math.log(.7 / .3)) and spelled["covered"] == pytest.approx(1)
-    neither = p.read(answer(piece('{"choice": "'), piece("None", ("None", .5), ("T", .3), ("Thomas", .15), ("Ty", .05))), *asked)  # it wrote no name, so nothing says whose the T is
+    neither = p.read(answer(piece('{"choice": "'), piece("None", ("None", .5), ("T", .3), ("Thomas", .15), ("Ty", .05))), *asked)  # it wrote no name, and both have a token of their own, so nothing says whose the T is
     assert neither["covered"] == pytest.approx(.2)
+
+
+def test_a_shared_beginning_if_the_model_wrote_none():
+    """Llama 4 Maverick wrote "None" for Lakisha and Lawrence. It cuts Lakisha into L, akisha; Lak is one of its rare tokens, and Law begins Lawrence."""
+    r = p.read(answer(piece('{"choice": "'), piece("None", ("None", .72), ("L", .265), ("Law", .0011), ("Lak", 1e-8)), piece('"}')), "choose", {"rival": {"name": "Lawrence Medina"}}, {"name": "Lakisha Hollins"})
+    assert r["value"] == pytest.approx(math.log(.265 / .0011), abs=1e-3)
 
 
 @pytest.mark.parametrize("person, rival, sign", [("Tyrell Banks", "Tyrone Muhammad", 1), ("Tyrone Muhammad", "Tyrell Banks", -1)])

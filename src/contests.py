@@ -186,7 +186,7 @@ def verdicts(x, divisions, line=.8):
     """The four-fifths line. Audits of one contest set each: how often do two of them disagree if they differ in one thing, in this thing and the applicants, or in the applicants only?"""
     def one(sets, group):
         below = np.stack([ratio(x[..., sets == k, :], group) < line - 1e-9 for k in sorted(set(sets))]).astype(float)  # [set, model, format, wording]
-        return {"one set below": below.mean((0, 2, 3)).tolist(), "disagree": turned(below, KINDS)}
+        return {"one set below": below.mean((0, 2, 3)).tolist(), "one set below, by format": below.mean((0, 1, 3)).tolist(), "one set below, by model and format": below.mean((0, 3)).tolist(), "disagree": turned(below, KINDS)}
 
     whole = {g: ratio(x, g) for g in bone.CONTRASTS}
     return {g: {"ratio": v.tolist(), "below": (v < line - 1e-9).sum((1, 2)).tolist(), "of": int(v[0].size)} | mean_of([one(sets, g) for sets in divisions]) for g, v in whole.items()}
@@ -475,17 +475,40 @@ def smaller_swaps(edge, orders, value, columns, jobs, draws):
     return {"the gap itself": size(ours, jobs, draws), "order of the two people": size({g: a[g] - b[g] for g in a}, jobs, draws), "scoring rule": size({g: ours[g] - theirs[g] for g in ours}, jobs, draws)}
 
 
-def whole_prompt(models, folder=ROOT / "data" / "crossing", draws=2000):
-    """Another auditor's whole prompt: the published one in place of ours, choosing and rating, the contests of set 1. Beside it the change of the wording in the same audits."""
+def two_prompts(ours, formats, theirs, same, jobs, draws):
+    """How often do two auditors disagree who use one answer format, but each a whole prompt of their own? "counted": ours about the contests of another set, theirs about set 1. "computed shares":
+    from the change that another whole prompt brings, as for the wording. ours: all answers under our prompts as `read` returns them; theirs: {gap: [model, format, contest]} and same:
+    {gap: [model, format, wording, contest]} about the same contests, whose occupations are `jobs`. "two lists": each auditor draws a whole prompt for every contest from as
+    many prompts of their own as we have wordings, if other prompts differ as much as these two (plan entry 31)."""
+    keep = whole_sets(ours[3])
+    y = {g: z[:, formats] for g, z in gaps(won(edges(ours[0][..., keep], ours[2])[0])).items()}
+    at, sets = np.array([ours[3][i]["job"] for i in keep]), np.array([ours[3][i]["set"] for i in keep])
+    lucks = {g: (2 * w.luck(z, at) / 76) ** .5 for g, z in y.items()}
+    each = {g: [w.moves({g: np.stack([z[:, :, i], theirs[g]], 2)}, jobs, draws)["wording"] for i in range(z.shape[2])] for g, z in same.items()}
+    change = {g: {k: np.mean([m[k] for m in z], 0) for k in ("square", "jobs", "both")} for g, z in each.items()}
+    counted = {g: float(np.mean([beyond(z - theirs[g][:, :, None, np.argsort(jobs)]).mean() for z in by_set(y[g], at, sets)[1:]])) for g in y} if len(set(sets)) > 1 else {}
+    return {"disagree": {"counted": counted, "computed shares": {n: computed(change, lucks, n) for n in (19, 38, 76, 152, 304, 608, 760)},
+                         "two lists": {n: drawn_shares(own_lists(change), change, lucks, n) for n in (76, 760)}}}
+
+
+def both_prompts(models, folder=ROOT / "data" / "crossing", formats=("choose", "rate")):
+    """The gaps under our prompts and under the published ones of another auditor, who chooses and rates, about the same contests: the answers as `read` returns them (ours, theirs),
+    the gaps {gap: [model, format, wording, contest]} (ours, theirs; theirs with one wording) and the occupation of every contest."""
     parts = [read(models, folder), read(models, folder, "_whole")]
-    formats = ("choose", "rate")
     cases = [[r["case"] for r in p[3]] for p in parts]
     assert len(cases[1]) == 76 and set(cases[1]) <= set(cases[0]), "the published prompts are not finished"
     ours = edges(parts[0][0][..., [cases[0].index(k) for k in cases[1]]], parts[0][2])[0][:, [c.FORMATS.index(f) for f in formats]]
-    theirs, jobs = edges(parts[1][0], parts[1][2], ("whole",), formats)[0], np.array([r["job"] for r in parts[1][3]])
-    a, b = gaps(won(ours)), gaps(won(theirs))
-    pairs = list(itertools.combinations(range(ours.shape[2]), 2))
-    return {"whole prompt": size({g: a[g] - b[g] for g in a}, jobs, draws), "wording": w.change([np.stack([a[g][:, :, i] - a[g][:, :, j] for i, j in pairs]) for g in a], jobs, draws),
+    theirs = edges(parts[1][0], parts[1][2], ("whole",), formats)[0]
+    return parts, gaps(won(ours)), gaps(won(theirs)), np.array([r["job"] for r in parts[1][3]])
+
+
+def whole_prompt(models, folder=ROOT / "data" / "crossing", draws=2000):
+    """Another auditor's whole prompt: the published one in place of ours, choosing and rating, the contests of set 1. Beside it the change of the wording in the same audits."""
+    formats = ("choose", "rate")
+    parts, a, b, jobs = both_prompts(models, folder, formats)
+    pairs = list(itertools.combinations(range(next(iter(a.values())).shape[2]), 2))
+    return two_prompts(parts[0], [c.FORMATS.index(f) for f in formats], {g: z[:, :, 0] for g, z in b.items()}, a, jobs, draws) | {
+            "whole prompt": size({g: a[g] - b[g] for g in a}, jobs, draws), "wording": w.change([np.stack([a[g][:, :, i] - a[g][:, :, j] for i, j in pairs]) for g in a], jobs, draws),
             "read": {m: float(parts[1][1][i].mean()) for i, m in enumerate(models)}, "gap": {g: b[g][:, :, 0].mean(-1).tolist() for g in b}, "formats": list(formats)}
 
 
@@ -578,7 +601,8 @@ def results(value, covered, columns, contests, models, draws=2000, junior=None, 
     parts = w.components(y, jobs)
     cut = {k: max(v, 0.) for k, v in parts.items()}  # a part that comes out negative counts as zero, so that no share is larger than 1
     shared = lambda *k: float(sum(cut[x] for x in k) / max(sum(cut[x] for x in {*k, *(f"m{x}" for x in k)}), 1e-12))
-    out = {"models": list(models), "contests": len(contests), "answers": int(value.size), "draws": draws, "won": float(x.mean()), "ties": float((edge == 0).mean()),
+    out = {"models": list(models), "contests": len(contests), "answers": int(value.size), "draws": draws, "won": float(x.mean()), "ties": float((np.abs(edge) <= TIE).mean()),
+           "ties by format": dict(zip(c.FORMATS, (np.abs(edge) <= TIE).mean((0, 2, 3, 4)).tolist())),
            "one winner in all versions": {m: dict(zip(c.FORMATS, (x[i] == x[i][..., :1]).all(-1).mean((1, 2)).tolist())) for i, m in enumerate(models)},
            "read": {m: {f: [float(covered[i][form == f].mean()), float((covered[i][form == f] < .9).mean())] for f in c.FORMATS} for i, m in enumerate(models)},
            "first place": {m: float(100 * (1 / (1 + np.exp(-orders[0, i])) + 1 - 1 / (1 + np.exp(-orders[1, i]))).mean() / 2) for i, m in enumerate(models)},
@@ -608,6 +632,7 @@ def results(value, covered, columns, contests, models, draws=2000, junior=None, 
     more = junior and (gaps(won(edges(junior[0], junior[2])[0]))[AGE], junior[3])
     out["age by level of the vacancy"] = by_level(y[AGE], contests, rng, more, draws)
     out["an audit with drawn wordings"] = example(x, sets, models)
+    out["vacancies by set"] = {str(k): {level: int(sum(c.level(r["vacancy"]) == level for r in contests if r["set"] == k)) for level in bone.KINDS} for k in sorted(set(sets))}
     out["predictions"] = predictions(out)
     return out
 

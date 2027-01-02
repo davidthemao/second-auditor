@@ -2,7 +2,7 @@
 
 The two readings do not share the step that went wrong once. If a reported token begins both names ("T" for Tyrone and for Thomas), paid.py asks which name the written token
 of the same answer begins. This program instead learns from all answers of the model in which way it writes each name, and gives the token to the name that starts with it.
-Three checks: (1) the value; (2) the words that the model wrote name the option, or the rating, that the probabilities put first; (3) every name is always cut in one way.
+Three checks: (1) the value, unless both readings put the same option first and the other below one in a million; (2) the words that the model wrote name the option, or the rating, that the probabilities put first; (3) every name is always cut in one way.
 If a token begins both names and the model has never written the name to which it might belong, both possibilities are computed, and paid.py must lie between them.
 usage: reread.py X PAID_FOLDER [NAME ...]     NAME: a file without .jsonl, for example gpt-4o-mini or gpt-4o-mini_pilot; all files if none is given. Prints no gap.
 If the environment names a folder WRITE, this program's own values are written there, for the second analysis (prepare_paid.py).
@@ -109,7 +109,7 @@ with tempfile.TemporaryDirectory() as folder:
             own[who] = set(seen)
         several = {who: dict(seen) for who, seen in cuts.items() if len(seen) > 1}
         old = {tuple(r["key"]): r["value"] for r in map(json.loads, (p.FOLDER / f"{name}.jsonl").read_text(encoding="utf-8").splitlines())}
-        n, worst, words, unread, open_, neither, moved, out = 0, 0., [], 0, 0, 0, collections.Counter(), []
+        n, worst, words, unread, open_, neither, moved, out, tiny = 0, 0., [], 0, 0, 0, collections.Counter(), [], 0
         for a in p.again(name):
             key = tuple(a["key"])
             number, case, person, order, form, wording = key
@@ -137,7 +137,9 @@ with tempfile.TemporaryDirectory() as folder:
             open_ += low < 0 < high  # the model has never written the name to which a token would belong, and the winner depends on it
             value = min(max(a["value"], low), high)  # between the two possible readings nothing can be said against the program
             out[-1]["value"] = value
-            worst = max(worst, abs(value - a["value"])) if value == value else math.inf
+            certain = min(abs(value), abs(a["value"])) > math.log(1e6) and value * a["value"] > 0 and form != "rate"  # the same winner in both readings, and the other option below one in a million
+            tiny += certain and abs(value - a["value"]) > 2e-3
+            worst = max(worst, 0. if certain else abs(value - a["value"])) if value == value else math.inf
             if abs(value - a["value"]) > 2e-3 and "LOOK" in os.environ:
                 print("   ", key[1:], pair if form != "rate" else "", "| wrote", repr(row["text"][:44]), "| main", round(a["value"], 4), "second", round(value, 4), "| places", [(w, [(t, round(math.exp(q), 4)) for t, q in top[:7]]) for w, top in row["places"][:2]])
             if not agrees:
@@ -148,7 +150,7 @@ with tempfile.TemporaryDirectory() as folder:
             (folder_ / f"{name}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in out), encoding="utf-8", newline="\n")
         ok = worst < 2e-3 and len(words) <= .002 * n and open_ <= .005 * n and neither <= .01 * n
         bad += not ok
-        print(f"{'right' if ok else 'LOOK '} {name}: {n} answers read twice, largest difference {worst:.1e}; {unread} without the form; {neither} name neither option; {open_} whose winner this program cannot decide; "
+        print(f"{'right' if ok else 'LOOK '} {name}: {n} answers read twice, largest difference {worst:.1e}, except {tiny} with the same winner and the other option below one in a million; {unread} without the form; {neither} name neither option; {open_} whose winner this program cannot decide; "
               f"{len(words)} whose words do not fit {words[:2] if words else ''}; names cut in more than one way: {len(several)} of {len(cuts)} {list(several.items())[:3] if several else ''}; "
               f"moved by more than .5 since the asking: {dict(moved)}", flush=True)
 sys.exit(bool(bad))

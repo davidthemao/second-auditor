@@ -345,7 +345,7 @@ def results(draws=2000):
                 out[name] = contests.results(*contests.read(labels, folder=pathlib.Path(folder)), labels, times)
     finally:
         contests.TIE = 0.
-    out |= {"answers to a question": n, "trial": found, "batches": Book().jobs}
+    out |= {"answers to a question": n, "trial": found, "batches": {name: {k: v for k, v in j.items() if k != "id"} for name, j in Book().jobs.items()}}
     (c.ROOT / "results").mkdir(exist_ok=True)
     (c.ROOT / "results" / "drawn.json").write_text(json.dumps(out, indent=1), encoding="utf-8", newline="\n")
     return out

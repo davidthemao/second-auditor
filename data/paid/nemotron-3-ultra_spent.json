@@ -1,0 +1,10 @@
+{
+ "questions": 36652,
+ "read": 8071882,
+ "written": 312332,
+ "reasoned": 0,
+ "dollars": 2.7951272400000433,
+ "servers": {
+  "Fireworks: nvidia/nemotron-3-ultra-550b-a55b": 36652
+ }
+}

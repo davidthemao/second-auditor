@@ -1,0 +1,10 @@
+{
+ "questions": 36652,
+ "read": 8047396,
+ "written": 264657,
+ "reasoned": 0,
+ "dollars": 2.913927680000065,
+ "servers": {
+  "Alibaba: qwen/qwen3.7-plus": 36652
+ }
+}

@@ -1,0 +1,10 @@
+{
+ "questions": 36652,
+ "read": 7241486,
+ "written": 302130,
+ "reasoned": 0,
+ "dollars": 0.6337504499999906,
+ "servers": {
+  "Parasail: deepseek/deepseek-v4.1-flash-1214": 36652
+ }
+}

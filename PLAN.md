@@ -1,9 +1,9 @@
 # The plan of the experiment
 
-These are entries 13 to 27 of the project's dated plan, word for word. Entry 13 was written before the first question was asked, and entries 13 to 24 before any gap of
+These are entries 13 to 32 of the project's dated plan, word for word. Entry 13 was written before the first question was asked, and entries 13 to 24 before any gap of
 the experiment was computed. Entries 25 and later were written after the first results, as each of them says. Entries 1 to 12 are about earlier analyses of published decisions and mention other unpublished work. They will be added in February 2027.
 Until then this checksum fixes them: the complete plan, with these entries, is the file with SHA-256
-`fe62357d98926e0923e31738b61f608282b0079298d169f6914fdd64553c69d9`.
+`b9e986e955a50f76544b0379f20c3fa73172ba2eb29ca5afe91237cd769ec4e3`.
 
 # Amendment 13: recorded 25 December 2026 at 12:05 PM Eastern, before any question of the experiment was asked
 
@@ -510,3 +510,106 @@ hosted models, and the nine predictions do not concern them.
 **Code.** `src/drawn.py` and its tests are new. `src/contests.py` now also works if a model gives everybody the same answer to a question; no result of the ten models changes.
 
 **Conflict.** Claude also helped to write the code and the text of this study.
+
+# Amendment 28: recorded 1 January 2027 at 7:40 PM Eastern, after the results of the ten models and the Claude models, before anybody looked at a gap of the hosted models
+
+All five hosted models had finished sets 1 and 2. `src/paid.py` had computed their results once, but no gap had been printed or looked at, because the second reading of the answers (`notes/second/reread.py`) runs first and stopped the program.
+
+**A shared token when the model writes neither name.** Entry 24 gives a token that begins both names to the name without a token of its own. It does not say what happens if both names have one. In one contest Llama 4 Maverick wrote "None" for
+Lakisha and Lawrence; the likeliest other token was "L", with which it starts Lakisha, and both names also had a rare token of their own. The program then counted the "L" for nobody, and the other person won. This concerned 7 of 36,176
+answers of this model, all in one contest. **New rule:** the shared token belongs to the name whose own tokens are at least ten times rarer than the other's. If neither is, it still counts for nobody. The second program, which learns from all answers how a model starts each name, had read these seven answers in this way.
+
+**What the second reading compares.** Nine answers of GPT-4o mini differed in size only: both readings put the same name first and the other below one in a million. Such differences now pass the second reading. Both programs go on with their own
+values, and their final results are compared as before.
+
+The questions, the measures and the expectations of entry 20 stay as they were.
+
+# Amendment 29: recorded 1 January 2027 at 8:06 PM Eastern, after all results
+
+When this entry was written, all runs had ended and all results were known, those of the hosted models included. **What follows was decided after seeing results. It is exploratory, and the paper says so.** No question was added and no answer changed.
+
+**The correlation between two fixed formats.** `src/contests.py` treats the formats in this one place as drawn at random: it divides what two formats share by the mean of their variances and sets negative values to zero. That suits the average over all
+pairs of formats, for which entry 25 had planned it, but not one pair of fixed formats, where a correlation is the covariance over the root of the product of the two variances and can be negative. `src/pairs.py` now computes it in this way. Between rating and
+deciding it changes from .449 to .453; between picking and the other two from 0 to -.08. The paper prints the new values, also for audits with unlimited applicants.
+
+**Do two formats measure the same gap?** The same covariances give the correlation between every two gaps (age, sex, race) under every two formats, which is the multitrait-multimethod matrix of Campbell and Fiske. It shows whether a gap agrees with itself under
+another format, and whether it does so more than with the other gaps. The result is mixed, and the paper reports both sides: rating and deciding agree on all three gaps, but the gaps by sex and by race are not clearly distinct from each other when a model judges
+one person at a time. The hosted models get the same table.
+
+**Intervals.** A jackknife over the models on Fisher's scale. In 3,000 simulated studies with ten new models each (`notes/coverage/cover6.py`) it held the true value in 96% to 98% of them. A second interval holds the models fixed and draws the occupations again.
+
+**One table for all groups of models.** The same measures for the ten small, the five hosted, the three Claude and the ten larger published models stand side by side. The groups are still never pooled. For this table, `src/larger.py` also computes the typical
+size of the published gaps, with the function that the other groups use.
+
+# Amendment 30: recorded 1 January 2027 at 9:38 PM Eastern, after all results
+
+When this entry was written, all runs had ended, all results were known, and critical readers had commented on a full draft. **What follows was decided after seeing results. It is exploratory, and the paper says so.** No question was added and
+no answer changed. All 23,592 older values in the results files are the same as before, except the two counts of ties in part 6.
+
+**1. Does one model decide the order?** The correlations between the formats, with every model left out in turn (`pairs.without_each`). For the gap by age, one model does: with all ten models, picking correlates with rating at -.12 and with
+deciding at .00; without Llama 3.1 8B it is .73 and .43. For sex and race no correlation between picking and another format exceeds .20, whichever model is left out. Rating and deciding correlate at .71, and at .58 to .82 if one model is left out (three gaps together). The draft had said for all
+three gaps that picking orders the models differently. The paper now limits this to sex and race. For age it points to the published audits of ten larger models, where no single model decides (-.06; -.26 to .13 if one is left out).
+
+**2. Another auditor's whole prompt.** So far the published prompts of Bone et al. only told how far a gap moves (3.5 points). Two new measures (`contests.two_prompts`, `pairs.prompts`): how often two auditors disagree who use one answer format but each a
+whole prompt of their own (16% of cases with 76 applicants, counted; 55% with 760, by the formula), and whether the models keep their order (.72 if both pick; if both rate, 76 contests cannot tell). A close paraphrase
+is a smaller change than another auditor's prompt, and the abstract and the advice now say so.
+
+**3. The average gap under every format,** with intervals (`pairs.levels`). In the ten small models picking widens the average gap by age; in the five hosted models it narrows it, in every one of the five. The draft had reported only the first.
+
+**4. The four-fifths line.** In place of the share of pairs of audits whose verdicts differ, the paper gives the share of audits below .80 under each format (`contests.verdicts`), which is easier to read.
+
+**5. The change between two formats** gets an interval for each pair (`pairs.moved`), and Figure 3 shows the three pairs in place of their average only.
+
+**6. A correction.** The count of ties took only equal scores, while the analysis also counts a lead within the limit of entry 24 or within rounding error as a tie. Counted in the same way, 36% of the Claude models' contests are ties (16% when they pick, 24%
+when they rate, 68% when they decide), where the draft said 31%, and 3.3% of those of the hosted models. No other number depends on this count.
+
+**7. The sample report** says how many of its vacancies are junior ones.
+
+**Checks.** A second program that shares no code with the analysis (`notes/second/check_30.py`) recomputes the new values from the raw answers. All 838 agree, 755 of them up to rounding and 83 that depend on random draws up to the chance of the draws.
+
+# Amendment 31: recorded 1 January 2027 at 10:43 PM Eastern, after all results
+
+Two more readers went through the draft of this evening: one checked every claim against the stored results, the other read it as a reviewer would. **What follows answers them. It was decided after seeing results, is exploratory, and the paper says so.** No
+question was added, no answer changed, and every older value in the results files is the same as before.
+
+**1. Two corrections of the draft.** Entry 30 says that picking narrows the average gap by age in every one of the five hosted models. That is wrong for one of them: for Llama 4 Maverick the gap goes from 1.0 points against older applicants when it rates
+to 4.3 in their favor when it picks. What holds for all five is the direction: picking helps older applicants, by 3.4 points on average, and in the small models it costs them 7.2. The paper now says this. And the share of pairs of models that change
+their order between two halves of one published audit, .03%, was pooled over the three gaps, while the sentence is about age. For age it is .02%.
+
+**2. The most influential model left out everywhere.** Without Llama 3.1 8B the typical change of the answer format is 4.8 points instead of 6.4. Figure 3 has a new column with all its sizes without this model (`pairs.without_one`), and Table 2 one with the
+correlations of the gap by age. Without it picking still moves a gap by 5.2 points against rating and by 6.3 against deciding, and 28% instead of 35% of the audits that pick fall below .80 by age.
+
+**3. The new Table 2** puts the two cases next to each other: two auditors who use one answer format, and two who use two formats; each time with 76 applicants and with unlimited ones. The old table had the number of applicants needed for a correlation of .80 in
+its last rows. These are in the text now (68, 160 and 430).
+
+**4. Audits below .80 for every model and format** (`contests.verdicts`), so that one can see which models make up the 35%.
+
+**5. Lists of whole prompts.** Entry 30 computed how often two auditors disagree who each use one whole prompt of their own (16% with 76 applicants, 55% with 760). If each of them draws a prompt for every applicant from seven of their own, and these differ as much as the two
+prompts we have, the formula of entry 19 gives 7% and 23% (`contests.two_prompts`). With close paraphrases it gives 5% and 7%. So seven prompts are too few for large audits if the prompts differ this much. The estimate rests on a single pair of prompts.
+
+**Checks.** The second program of entry 30 (`notes/second/check_30.py`) also recomputes these values from the raw answers. All 1,055 agree, 810 of them up to rounding and 245 that depend on random draws up to the chance of the draws.
+
+# Amendment 32: recorded 1 January 2027 at 11:30 PM Eastern, after all results
+
+Two fresh readers went through the draft of entry 31: one checked every sentence against the stored results, the other read it as a conference reviewer would. **What follows answers them. It was decided after seeing results, is exploratory, and the paper says so.**
+No question was added, no answer changed, and all 1,287 older values in `pairs.json` are the same as before.
+
+**1. Two auditors on opposite sides of .80** (`pairs.opposite`). Entry 30 had replaced the share of changed verdicts, which entries 13 and 16 had asked for, by the share of audits below .80. That share alone does not tell how often two auditors contradict each other, so the paper now gives both.
+Two auditors have their own applicants (76 each, 200 divisions) and the same wording. By age, they land on opposite sides of .80 in 32% of cases if one picks and one rates and in 35% if one picks and one decides (25% and 27% without Llama 3.1 8B), but also in 18% if both pick, 5% if both rate and .2% if both decide.
+So a part of these contradictions comes from the line and from luck, not from the format, and the paper says this next to the 32%. By sex and race no pair of formats exceeds 13%. In the hosted models the share is at most 2% for age and sex and 3% for race.
+
+**2. How often two audits of a hosted model disagree, for each pair of formats** (`pairs.hosted`): 20% if one picks and one rates, 19% if one picks and one decides, 10% if one rates and one decides. Until now the paper gave only the average over the three pairs (17%). Picking stands apart in the hosted models too, but less than in the small ones (37%, 44% and 11%).
+
+**3. Does a gap agree with itself more than with other gaps?** (`pairs.distinct`) With people judged one at a time, the gap by age correlates at .71 with itself under the other format and at .50 or less with the other two gaps. The gaps by sex and by race correlate more with each other than each with itself. The reader left out one model at a time,
+and the result for age does not survive that: without Mistral 7B v0.3 the gap by age agrees with another gap more than with itself. The draft had said that the gap by age passes this test and the other two do not. The paper now says that ten models cannot settle the question.
+
+**4. Sentences that said too much.** (a) Picking orders the models differently by age "only" because of Llama 3.1 8B: without it the correlations are .73 and .43, which is still below .80, so the paper says "mostly". (b) Another format moves a gap 1.2 times as far as another model: this ratio lies below 1 without picking and in every other group of models,
+so it has left the introduction, and Section 4 says both. (c) For the gap by race, the draft compared the order of the models (.64) with that of the occupations (.18) and did not say that luck allows at most .34 for the occupations. The paper gives this number now and no longer makes the comparison. (d) The whole prompt of another auditor was compared only if both auditors pick or both rate, never if they decide. (e) Random wordings solve the
+problem of the paraphrase "mostly", because auditors with lists of their own still disagree in 7% of cases with 760 applicants.
+
+**5. A standard for tests.** The idea of asking how often two replications put the same case on the same side of a line is Standard 2.16 of the Standards for Educational and Psychological Testing (2014), which the paper now cites.
+
+**6. Added 2 January 2027 at 12:03 AM Eastern, after a third reader had gone through the shortened text.** (a) Against rating, picking costs older applicants 7.2 points on average in the ten models. In Llama 3.1 8B alone it costs them 29.9 points. Without this model the average is 4.7, and the paper and its abstract now say so.
+(b) The reader found sentences that the cuts had left unclear. The paper again says how the whole prompts of Bone et al. (2026) were used, what counts as a junior vacancy, for how many applicants the shares of disagreement hold, and that the mildest wording is one that a vendor might choose. No other number changed.
+
+**Checks.** The second program (`notes/second/check_30.py`) recomputes parts 1 and 2 from the raw answers. All 1,122 values for the ten models, all 226 for the hosted models and all 37 for the Claude models agree, those that depend on random draws up to the chance of the draws. Part 3 was computed by the analysis and by the reader, with the same result, but not by the second program.

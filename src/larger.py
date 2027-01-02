@@ -198,6 +198,7 @@ def main(draws=2000):
     for name, z in ({"together": y} | {k: {k: v} for k, v in y.items()}).items():
         m = w.moves(z, jobs, draws)
         out[name] = {"change": {k: w.typical(m[k]) for k in ("format", "model")}, "ratio": w.ratio(m, "format", "model")}
+    out["the gap itself"] = t.size(y, jobs, draws)  # plan entry 29
     out["gap"] = {k: v[:, :, 0].mean(-1).tolist() for k, v in y.items()}
     out["two audits"] = two_audits(y, jobs, np.random.default_rng(20261225))
     out["two audits, from the formula"] = by_formula(y, jobs)
